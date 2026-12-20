@@ -126,7 +126,7 @@ export function CustomerPage() {
         {notice && <p className={`notice ${notice.kind}`} role="status">{notice.text}</p>}
 
         {card === undefined && <p className="center muted">Laden…</p>}
-        {card === null && <RegisterForm slug={slug} merchant={merchant} onDone={setCard} />}
+        {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={setCard} />}
         {card && (
           <>
             <section className="card">
@@ -182,7 +182,12 @@ export function CustomerPage() {
   );
 }
 
-function RegisterForm({ slug, merchant, onDone }: { slug: string; merchant: Merchant; onDone: (c: Card) => void }) {
+function RegisterForm({ slug, merchant, color, onDone }: {
+  slug: string;
+  merchant: Merchant;
+  color: string;
+  onDone: (c: Card) => void;
+}) {
   const [firstName, setFirstName] = useState("");
   const [email, setEmail] = useState("");
   const [birthday, setBirthday] = useState("");
@@ -231,7 +236,9 @@ function RegisterForm({ slug, merchant, onDone }: { slug: string; merchant: Merc
           <span>Ik ga akkoord dat {merchant.name} deze gegevens bewaart voor mijn klantenkaart.</span>
         </label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>{busy ? "Bezig…" : "Kaart aanmaken"}</button>
+        <button type="submit" className="big" style={{ background: color }} disabled={busy}>
+          {busy ? "Bezig…" : "Kaart aanmaken"}
+        </button>
       </form>
     </section>
   );
