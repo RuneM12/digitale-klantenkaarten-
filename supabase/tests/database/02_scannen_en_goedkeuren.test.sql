@@ -1,5 +1,5 @@
 -- Test: klant registreert, vraagt een stempel aan, de zaak keurt goed.
--- Regels van Bakkerij Moriau: kaart van 10, welkomststempel 1, overschot loopt door.
+-- Regels van Rune The Baker: kaart van 10, welkomststempel 1, overschot loopt door.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;

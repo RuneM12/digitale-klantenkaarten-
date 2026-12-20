@@ -2,7 +2,7 @@
 
 Eén platform waarop lokale handelaars hun klantenkaart (stempels of punten), klantenbestand en berichten beheren. Gebouwd door Home by Five.
 
-De eerste zaak op het platform is de fictieve demozaak **Bakkerij Moriau**, om aan ondernemers te tonen. Echte handelaars volgen daarna.
+De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aan ondernemers te tonen. Echte handelaars volgen daarna.
 
 ## Wat staat waar
 
@@ -50,14 +50,14 @@ npm install
 npm run dev                    # open http://localhost:5173
 ```
 
-De klantenpagina van de demozaak: http://localhost:5173/s/bakkerij-moriau. Open ze in een ander browservenster (of op je gsm zodra de app online staat) en vraag een stempel aan. Op de kassa verschijnt de aanvraag live.
+De klantenpagina van de demozaak: http://localhost:5173/s/rune-the-baker. Open ze in een ander browservenster (of op je gsm zodra de app online staat) en vraag een stempel aan. Op de kassa verschijnt de aanvraag live.
 
 Testlogins (enkel lokaal):
 
 | Wie | E-mail | Wachtwoord |
 |---|---|---|
 | Platformbeheerder | `beheerder@demo.test` | `Demo-wachtwoord1` |
-| Bakkerij Moriau | `bakkerij@demo.test` | `Demo-wachtwoord1` |
+| Rune The Baker | `bakker@demo.test` | `Demo-wachtwoord1` |
 
 De beheerder moet bij de eerste keer een authenticator-app koppelen (Google Authenticator, 1Password, …). E-mails (uitnodigingen, wachtwoord vergeten) worden lokaal niet echt verstuurd; je leest ze op http://127.0.0.1:54324.
 
