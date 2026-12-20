@@ -1,0 +1,11 @@
+# Technische beslissingen
+
+Elke beslissing krijgt een kort bestand: wat we kozen, waarom, en wat het alternatief was. Nummer oplopend; een oude beslissing wordt niet gewist maar "vervangen door" een nieuwe.
+
+| Nr | Beslissing | Status |
+|---|---|---|
+| [0001](0001-stack.md) | Stack: React/Vite, Supabase (Frankfurt), Cloudflare Pages | aanvaard |
+| [0002](0002-afscherming-per-handelaar.md) | Eén database voor alle handelaars, afgeschermd met Row Level Security | aanvaard |
+| [0003](0003-logins-en-rollen.md) | Logins en rollen: beheerder, eigenaar, medewerker, klant | aanvaard |
+| [0004](0004-lokaal-eerst.md) | Eerst lokaal bouwen, Supabase-account pas wanneer nodig | aanvaard |
+| [0005](0005-saldo-enkel-via-server.md) | Saldo's enkel via serverfuncties | aanvaard |
