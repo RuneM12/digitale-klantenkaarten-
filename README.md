@@ -71,3 +71,18 @@ supabase test db      # beveiligingstests draaien
 ## Automatische controle
 
 Bij elke pull request controleert GitHub automatisch dat de webapp bouwt, dat alle beveiligingstests slagen en dat de testlogins werken. Een groen vinkje bij de pull request betekent dat alles in orde is.
+
+## Online zetten (Cloudflare Pages, gratis)
+
+Instellingen in Cloudflare Pages (Settings → Build):
+
+| Instelling | Waarde |
+|---|---|
+| Framework preset | None |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Root directory | leeg laten |
+
+Variabelen (Settings → Variables and Secrets): `VITE_SUPABASE_URL` (projectadres) en `VITE_SUPABASE_ANON_KEY` (de *publishable* key, nooit de secret key). De Node-versie (22) staat in `.node-version`.
+
+De `package.json` in de hoofdmap bouwt `apps/web` en kopieert het resultaat naar `./dist`.

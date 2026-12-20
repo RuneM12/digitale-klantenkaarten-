@@ -1,0 +1,11 @@
+{
+  "name": "digitale-klantenkaarten",
+  "private": true,
+  "description": "Bouwt de webapp in apps/web en zet het resultaat in ./dist (voor Cloudflare Pages).",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "npm ci --prefix apps/web && npm run build --prefix apps/web && node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.cpSync('apps/web/dist','dist',{recursive:true})\""
+  }
+}

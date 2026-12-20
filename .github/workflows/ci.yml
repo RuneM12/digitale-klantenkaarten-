@@ -27,6 +27,12 @@ jobs:
         env:
           VITE_SUPABASE_URL: http://127.0.0.1:54321
           VITE_SUPABASE_ANON_KEY: build-check
+      - name: Bouwen zoals Cloudflare Pages (vanaf de hoofdmap, resultaat in ./dist)
+        working-directory: .
+        run: npm run build && test -f dist/index.html
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_ANON_KEY: build-check
 
   database:
     runs-on: ubuntu-latest
