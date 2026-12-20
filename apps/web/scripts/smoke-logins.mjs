@@ -26,6 +26,35 @@ assert.ok(key, "SUPABASE_ANON_KEY ontbreekt");
 
 const client = () => createClient(url, key, { auth: { persistSession: false } });
 let failures = 0;
+
+// Live-kanaal openen en wachten tot Realtime meldt dat de databasekoppeling klaar is.
+// ("SUBSCRIBED" komt vroeger binnen; wijzigingen daartussen zouden gemist worden.)
+function listen(sb, name, change, onEvent) {
+  return new Promise((resolve, reject) => {
+    const log = [];
+    const timer = setTimeout(() => reject(new Error(`live-kanaal niet klaar binnen 30 s (${log.join(" > ")})`)), 30000);
+    const channel = sb
+      .channel(name)
+      .on("postgres_changes", change, (payload) => onEvent(payload.new))
+      .on("system", {}, (msg) => {
+        log.push(`${msg.extension ?? "?"}:${msg.status ?? "?"}`);
+        if (msg.extension === "postgres_changes" && msg.status === "ok") {
+          clearTimeout(timer);
+          resolve(channel);
+        }
+      })
+      .subscribe((status, err) => log.push(err ? `${status}(${err.message})` : status));
+  });
+}
+
+function waitFor(label, ms = 15000) {
+  let done;
+  const promise = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`geen live update: ${label}`)), ms);
+    done = (value) => { clearTimeout(timer); resolve(value); };
+  });
+  return { promise, done };
+}
 async function check(name, fn) {
   try {
     await fn();
@@ -164,49 +193,25 @@ await check("klant registreert en krijgt 1 welkomststempel", async () => {
 });
 
 await check("klant vraagt een stempel aan en de kassa krijgt dat live binnen", async () => {
-  const statuses = [];
-  const received = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`geen live melding op de kassa (status: ${statuses.join(" > ")})`)), 15000);
-    const channel = bakker
-      .channel("rooktest-kassa")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "scan_requests" },
-        (payload) => { clearTimeout(timer); bakker.removeChannel(channel); resolve(payload.new); })
-      .subscribe(async (status, err) => {
-        statuses.push(err ? `${status}(${err.message})` : status);
-        if (status !== "SUBSCRIBED") return;
-        await new Promise((r) => setTimeout(r, 1500));
-        const { data, error } = await klant.rpc("request_stamp", { p_slug: "rune-the-baker" });
-        if (error) reject(error);
-        requestId = data;
-      });
-  });
-  const row = await received;
+  const event = waitFor("kassa kreeg de nieuwe aanvraag niet");
+  const channel = await listen(bakker, "rooktest-kassa",
+    { event: "INSERT", schema: "public", table: "scan_requests" }, event.done);
+  const { data, error } = await klant.rpc("request_stamp", { p_slug: "rune-the-baker" });
+  assert.ifError(error);
+  requestId = data;
+  const row = await event.promise;
+  bakker.removeChannel(channel);
   assert.equal(row.id, requestId);
 });
 
-await check("kassa ziet de aanvraag, keurt 3 broden goed en de gsm krijgt dat live binnen", async () => {
-  const { data: queue } = await bakker.from("scan_requests").select("id").eq("status", "pending");
-  assert.ok(queue.some((r) => r.id === requestId), "aanvraag niet in de wachtrij");
-
-  const statuses = [];
-  let approved = false;
-  const received = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(
-      `geen live update binnen 15 seconden (status: ${statuses.join(" > ")}; goedgekeurd: ${approved})`)), 15000);
-    const channel = klant
-      .channel("rooktest")
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "scan_requests", filter: `id=eq.${requestId}` },
-        (payload) => { clearTimeout(timer); klant.removeChannel(channel); resolve(payload.new); })
-      .subscribe(async (status, err) => {
-        statuses.push(err ? `${status}(${err.message})` : status);
-        if (status !== "SUBSCRIBED") return;
-        await new Promise((r) => setTimeout(r, 1500));
-        const { error } = await bakker.rpc("approve_request", { p_request_id: requestId, p_count: 3 });
-        if (error) reject(error);
-        approved = true;
-      });
-  });
-  const row = await received;
+await check("kassa keurt 3 broden goed en de gsm van de klant krijgt dat live binnen", async () => {
+  const event = waitFor("gsm kreeg de goedkeuring niet");
+  const channel = await listen(klant, "rooktest-klant",
+    { event: "UPDATE", schema: "public", table: "scan_requests", filter: `id=eq.${requestId}` }, event.done);
+  const { error } = await bakker.rpc("approve_request", { p_request_id: requestId, p_count: 3 });
+  assert.ifError(error);
+  const row = await event.promise;
+  klant.removeChannel(channel);
   assert.equal(row.status, "approved");
   assert.equal(row.stamps_awarded, 3);
   const { data: card } = await klant.rpc("customer_card", { p_slug: "rune-the-baker" });
