@@ -46,9 +46,12 @@ await check("verkeerd wachtwoord wordt geweigerd", async () => {
   assert.ok(error, "inloggen lukte met fout wachtwoord");
 });
 
-await check("registreren door een buitenstaander is uitgeschakeld", async () => {
-  const { error } = await client().auth.signUp({ email: "nieuw@demo.test", password: "Willekeurig123" });
-  assert.ok(error, "registratie lukte");
+await check("een buitenstaander die zich registreert krijgt geen sessie en geen toegang", async () => {
+  const vreemde = client();
+  const { data } = await vreemde.auth.signUp({ email: "nieuw@demo.test", password: "Willekeurig123" });
+  assert.equal(data?.session ?? null, null, "kreeg meteen een sessie zonder e-mailbevestiging");
+  const { data: rows } = await vreemde.from("merchants").select("id");
+  assert.equal((rows ?? []).length, 0);
 });
 
 const bakker = client();
