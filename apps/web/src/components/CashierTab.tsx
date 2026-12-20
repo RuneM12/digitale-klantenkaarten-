@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { supabase, errorText } from "../lib/supabase";
+import { supabase } from "../lib/supabase";
+import { useStaff } from "../lib/staff";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
 
 type QueueItem = {
@@ -28,12 +29,15 @@ function beep() {
   }
 }
 
-function resultText(name: string, r: { stamps_added: number; stamp_balance: number; rewards_earned: number }) {
+type AwardResult = { stamps_added: number; stamp_balance: number; rewards_earned: number };
+
+function resultText(name: string, r: AwardResult) {
   const base = `${name}: +${r.stamps_added}, nu ${r.stamp_balance} stempels.`;
   return r.rewards_earned > 0 ? `${base} 🎁 ${r.rewards_earned > 1 ? `${r.rewards_earned} beloningen` : "Beloning"} verdiend!` : base;
 }
 
 export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
+  const { rpc } = useStaff();
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [flash, setFlash] = useState<Flash>(null);
   const [live, setLive] = useState(false);
@@ -74,21 +78,21 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
   }, [merchant.id, loadQueue]);
 
   async function approve(item: QueueItem, count: number) {
-    const { data, error } = await supabase.rpc("approve_request", { p_request_id: item.id, p_count: count });
-    if (error) setFlash({ kind: "error", text: errorText(error) });
+    const { data, error } = await rpc<AwardResult>("approve_request", { p_request_id: item.id, p_count: count });
+    if (error || !data) setFlash({ kind: "error", text: error ?? "Er liep iets mis." });
     else setFlash({ kind: "success", text: resultText(item.customer.first_name, data) });
     loadQueue();
   }
 
   async function reject(item: QueueItem) {
-    const { error } = await supabase.rpc("reject_request", { p_request_id: item.id });
-    setFlash(error ? { kind: "error", text: errorText(error) } : { kind: "info", text: `Aanvraag van ${item.customer.first_name} geweigerd.` });
+    const { error } = await rpc("reject_request", { p_request_id: item.id });
+    setFlash(error ? { kind: "error", text: error } : { kind: "info", text: `Aanvraag van ${item.customer.first_name} geweigerd.` });
     loadQueue();
   }
 
   async function redeem(customer: { id: string; first_name: string }) {
-    const { data, error } = await supabase.rpc("redeem_reward", { p_customer_id: customer.id });
-    setFlash(error ? { kind: "error", text: errorText(error) }
+    const { data, error } = await rpc<{ reward_title: string }>("redeem_reward", { p_customer_id: customer.id });
+    setFlash(error || !data ? { kind: "error", text: error ?? "Er liep iets mis." }
                    : { kind: "success", text: `${customer.first_name}: ${data.reward_title} meegegeven.` });
     loadQueue();
   }
@@ -171,6 +175,7 @@ function ManualLookup({ merchantId, onFlash, onRedeem }: {
   onFlash: (f: Flash) => void;
   onRedeem: (c: { id: string; first_name: string }) => Promise<void>;
 }) {
+  const { rpc } = useStaff();
   const [term, setTerm] = useState("");
   const [results, setResults] = useState<FoundCustomer[]>([]);
 
@@ -193,8 +198,9 @@ function ManualLookup({ merchantId, onFlash, onRedeem }: {
   }, [term, search]);
 
   async function award(c: FoundCustomer, n: number) {
-    const { data, error } = await supabase.rpc("award_stamps", { p_customer_id: c.id, p_count: n });
-    onFlash(error ? { kind: "error", text: errorText(error) } : { kind: "success", text: resultText(c.first_name, data) });
+    const { data, error } = await rpc<AwardResult>("award_stamps", { p_customer_id: c.id, p_count: n });
+    onFlash(error || !data ? { kind: "error", text: error ?? "Er liep iets mis." }
+                           : { kind: "success", text: resultText(c.first_name, data) });
     search(term);
   }
 
