@@ -42,6 +42,8 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 - Medewerkers met pincode (optie, standaard uit): kassier of beheerder. Zie [0007](docs/decisions/0007-medewerkers-met-pincode.md).
 - Werkt op gsm, tablet en computer.
 
+**Overzicht voor de zaakvoerder**: tabblad Overzicht met bezoeken vandaag en deze week, aantal klanten, nieuwe klanten, beloningen, een grafiek van de bezoeken per week, en lijstjes met wie binnenkort jarig is, wie bijna een beloning heeft en wie al een maand niet meer kwam. Een melding toont wanneer er klanten aan de kassa wachten. Enkel voor de eigenaar of een beheerder.
+
 Volgende stap: de Wallet-kaart (stap 4).
 
 ## Lokaal uitproberen

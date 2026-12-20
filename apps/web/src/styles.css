@@ -218,3 +218,28 @@ button.danger { background: #b91c1c; }
   .queue-actions { align-items: stretch; }
   .count-buttons { flex-wrap: wrap; }
 }
+
+/* ---------- Overzicht (dashboard zaakvoerder) ---------- */
+.pending-banner { width: 100%; text-align: left; border: 0; cursor: pointer; min-height: 48px; font-size: 1rem; }
+.week-chart { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.5rem; height: 200px; align-items: end; margin-top: 0.75rem; }
+.week-col { display: flex; flex-direction: column; align-items: center; height: 100%; gap: 0.3rem; min-width: 0; }
+.week-area { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.3rem; }
+.week-bar { width: 100%; max-width: 48px; background: #cbd5e1; border-radius: 6px 6px 2px 2px; }
+.week-bar.current { background: #1B2F5E; }
+.week-value { font-size: 0.85rem; font-weight: 600; color: #1f2937; font-variant-numeric: tabular-nums; }
+.week-label { font-size: 0.72rem; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tiles-dash { grid-template-columns: repeat(3, 1fr); }
+.dash-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem; align-items: start; }
+.dash-title { font-size: 1.05rem; }
+.dash-list { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.dash-list li + li { border-top: 1px solid #eee; }
+.dash-row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+  background: none; color: #1f2937; font-weight: 500; padding: 0.55rem 0.25rem; min-height: 44px; text-align: left; }
+.dash-row:hover { background: #f8fafc; }
+@media (max-width: 640px) {
+  .week-chart { height: 160px; gap: 0.25rem; }
+  .week-label { font-size: 0.65rem; }
+  .tiles { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
+  .tile { padding: 0.75rem 0.9rem; }
+  .tile-value { font-size: 1.5rem; }
+}

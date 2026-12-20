@@ -6,6 +6,7 @@ import { CustomersTab } from "../components/CustomersTab";
 import { QrTab } from "../components/QrTab";
 import { LogTab } from "../components/LogTab";
 import { StaffTab } from "../components/StaffTab";
+import { DashboardTab } from "../components/DashboardTab";
 import { StaffGate } from "../components/StaffGate";
 import { StaffProvider, useStaff } from "../lib/staff";
 
@@ -19,9 +20,10 @@ export type MerchantInfo = {
   staff_mode: boolean;
 };
 
-type Tab = "kassa" | "klanten" | "logboek" | "medewerkers" | "qr";
+type Tab = "kassa" | "overzicht" | "klanten" | "logboek" | "medewerkers" | "qr";
 const TABS: { id: Tab; label: string; managerOnly?: boolean }[] = [
   { id: "kassa", label: "Kassa" },
+  { id: "overzicht", label: "Overzicht", managerOnly: true },
   { id: "klanten", label: "Klanten" },
   { id: "logboek", label: "Logboek", managerOnly: true },
   { id: "medewerkers", label: "Medewerkers", managerOnly: true },
@@ -92,6 +94,9 @@ function MerchantShell({ merchant }: { merchant: MerchantInfo }) {
         <div hidden={tab !== "kassa"}>
           <StaffGate merchantId={merchant.id}><CashierTab merchant={merchant} /></StaffGate>
         </div>
+        {tab === "overzicht" && (
+          <StaffGate merchantId={merchant.id} managerOnly><DashboardTab merchant={merchant} onOpenTab={setTab} /></StaffGate>
+        )}
         {tab === "klanten" && <StaffGate merchantId={merchant.id}><CustomersTab merchant={merchant} /></StaffGate>}
         {tab === "logboek" && <StaffGate merchantId={merchant.id} managerOnly><LogTab merchant={merchant} /></StaffGate>}
         {tab === "medewerkers" && (
