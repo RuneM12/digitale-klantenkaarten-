@@ -186,7 +186,7 @@ await check("klant krijgt een anonieme sessie op de klantenpagina", async () => 
 
 await check("klant registreert en krijgt 1 welkomststempel", async () => {
   const { data, error } = await klant.rpc("customer_register", {
-    p_slug: "rune-the-baker", p_first_name: "Rooktest", p_email: "rooktest@demo.test", p_accept_privacy: true,
+    p_slug: "rune-the-baker", p_first_name: "Rooktest", p_email: "rooktest@demo.test", p_birthday: "1990-01-15", p_accept_privacy: true,
   });
   assert.ifError(error);
   assert.equal(data.stamp_balance, 1);

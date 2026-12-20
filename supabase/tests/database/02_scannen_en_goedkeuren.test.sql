@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(36);
+select plan(37);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'eigenaar-a@test.local'),
@@ -49,9 +49,11 @@ select throws_ok($$select public.customer_register('test-bakker', 'Sofie', null,
   '22023', null, 'registreren zonder privacy-akkoord lukt niet');
 select throws_ok($$select public.customer_register('test-bakker', 'Sofie', 'geen-mail', null, true)$$,
   '22023', null, 'ongeldig e-mailadres wordt geweigerd');
+select throws_ok($$select public.customer_register('test-bakker', 'Sofie', 'sofie@test.local', null, true)$$,
+  '22023', null, 'registreren zonder verjaardag lukt niet');
 select is((public.customer_register('test-bakker', 'Sofie', 'sofie@test.local', '1990-05-01', true)
            ->> 'stamp_balance')::int, 1, 'na registratie: 1 welkomststempel');
-select is((public.customer_register('test-bakker', 'Sofie', 'sofie@test.local', null, true)
+select is((public.customer_register('test-bakker', 'Sofie', 'sofie@test.local', '1990-05-01', true)
            ->> 'stamp_balance')::int, 1, 'tweede keer registreren geeft geen extra stempel');
 select is((select count(*)::int from public.customers), 0,
   'klant kan de klantentabel niet rechtstreeks lezen, ook zijn eigen rij niet');
@@ -71,9 +73,9 @@ reset role;
 
 -- Klant 2 bij dezelfde zaak ziet de aanvraag van klant 1 niet
 select pg_temp.login_als('00000000-0000-0000-0000-0000000000c2', true);
-select throws_ok($$select public.customer_register('test-bakker', 'Indringer', 'SOFIE@test.local', null, true)$$,
+select throws_ok($$select public.customer_register('test-bakker', 'Indringer', 'SOFIE@test.local', '1985-01-01', true)$$,
   '23505', null, 'hetzelfde e-mailadres kan geen tweede kaart maken');
-select lives_ok($$select public.customer_register('test-bakker', 'Jonas', null, null, true)$$,
+select lives_ok($$select public.customer_register('test-bakker', 'Jonas', null, '1979-11-30', true)$$,
   'klant 2 registreert zonder e-mail');
 select is((select count(*)::int from public.scan_requests), 0, 'klant 2 ziet de aanvraag van klant 1 niet');
 reset role;

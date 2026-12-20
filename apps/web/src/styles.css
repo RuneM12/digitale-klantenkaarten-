@@ -134,3 +134,11 @@ label.row input[type="checkbox"] { margin-top: 0.2rem; flex: none; width: 1.1rem
 .customer-head.light { padding: 2rem 1.25rem 2.75rem; border-bottom: 1px solid rgb(0 0 0 / 0.06); }
 .customer-head.light .badge { background: rgb(0 0 0 / 0.08); color: inherit; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Verjaardag: drie korte vakjes om zelf te typen (geen datumkiezer) */
+fieldset.birthday { border: 0; padding: 0; margin: 0; }
+fieldset.birthday legend { padding: 0; margin-bottom: 0.35rem; font-weight: 500; }
+.birthday-fields { display: flex; align-items: center; gap: 0.4rem; }
+.birthday-fields label { margin: 0; }
+.birthday-fields input { width: 3.6rem; text-align: center; }
+.birthday-fields input.year { width: 5rem; }
