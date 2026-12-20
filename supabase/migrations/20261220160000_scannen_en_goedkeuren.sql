@@ -47,6 +47,8 @@ create table public.scan_requests (
   id             uuid primary key default gen_random_uuid(),
   merchant_id    uuid not null references public.merchants (id) on delete cascade,
   customer_id    uuid not null references public.customers (id) on delete cascade,
+  -- de gsm-login die de aanvraag deed; zo kan de klant zijn aanvraag live volgen
+  requested_by   uuid references auth.users (id) on delete set null,
   status         public.request_status not null default 'pending',
   stamps_awarded integer not null default 0 check (stamps_awarded >= 0),
   rewards_earned integer not null default 0 check (rewards_earned >= 0),
@@ -114,21 +116,10 @@ create policy "aanvragen van eigen zaak lezen" on public.scan_requests
   using ((select private.can_access_merchant(merchant_id)));
 
 -- De klant ziet enkel zijn eigen aanvragen (zo krijgt zijn gsm de goedkeuring live binnen)
-create or replace function private.my_customer_ids()
-returns setof uuid
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select c.id from public.customers c where c.auth_user_id = auth.uid() and auth.uid() is not null;
-$$;
-revoke all on function private.my_customer_ids() from public;
-grant execute on function private.my_customer_ids() to authenticated;
-
+-- Eenvoudige regel zonder hulpfunctie, zodat ook de live updates (Realtime) ze toepassen
 create policy "klant leest eigen aanvragen" on public.scan_requests
   for select to authenticated
-  using (customer_id in (select private.my_customer_ids()));
+  using (requested_by = (select auth.uid()));
 
 create policy "inwisselingen van eigen zaak lezen" on public.redemptions
   for select to authenticated
@@ -361,8 +352,8 @@ begin
    order by created_at desc limit 1;
   if v_request_id is not null then return v_request_id; end if;
 
-  insert into public.scan_requests (merchant_id, customer_id)
-  values (v_merchant_id, v_customer_id)
+  insert into public.scan_requests (merchant_id, customer_id, requested_by)
+  values (v_merchant_id, v_customer_id, auth.uid())
   returning id into v_request_id;
   return v_request_id;
 end;

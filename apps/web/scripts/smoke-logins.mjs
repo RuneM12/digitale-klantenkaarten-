@@ -163,10 +163,25 @@ await check("klant registreert en krijgt 1 welkomststempel", async () => {
   assert.equal(data.stamp_balance, 1);
 });
 
-await check("klant vraagt een stempel aan", async () => {
-  const { data, error } = await klant.rpc("request_stamp", { p_slug: "bakkerij-moriau" });
-  assert.ifError(error);
-  requestId = data;
+await check("klant vraagt een stempel aan en de kassa krijgt dat live binnen", async () => {
+  const statuses = [];
+  const received = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`geen live melding op de kassa (status: ${statuses.join(" > ")})`)), 15000);
+    const channel = bakker
+      .channel("rooktest-kassa")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "scan_requests" },
+        (payload) => { clearTimeout(timer); bakker.removeChannel(channel); resolve(payload.new); })
+      .subscribe(async (status, err) => {
+        statuses.push(err ? `${status}(${err.message})` : status);
+        if (status !== "SUBSCRIBED") return;
+        await new Promise((r) => setTimeout(r, 1500));
+        const { data, error } = await klant.rpc("request_stamp", { p_slug: "bakkerij-moriau" });
+        if (error) reject(error);
+        requestId = data;
+      });
+  });
+  const row = await received;
+  assert.equal(row.id, requestId);
 });
 
 await check("kassa ziet de aanvraag, keurt 3 broden goed en de gsm krijgt dat live binnen", async () => {
