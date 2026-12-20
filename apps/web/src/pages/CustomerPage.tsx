@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { BirthdayInput, emptyBirthday, parseBirthday, type BirthdayParts } from "../components/BirthdayInput";
 import { useParams } from "react-router-dom";
 import { customerClient as sb, errorText } from "../lib/supabase";
 import { StampGrid } from "../components/StampGrid";
@@ -207,9 +208,7 @@ function RegisterForm({ slug, merchant, color, onDone }: {
 }) {
   const [firstName, setFirstName] = useState("");
   const [email, setEmail] = useState("");
-  const [bDay, setBDay] = useState("");
-  const [bMonth, setBMonth] = useState("");
-  const [bYear, setBYear] = useState("");
+  const [birthdayParts, setBirthdayParts] = useState<BirthdayParts>(emptyBirthday);
   const [accept, setAccept] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -217,7 +216,7 @@ function RegisterForm({ slug, merchant, color, onDone }: {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    const birthday = parseBirthday(bDay, bMonth, bYear);
+    const birthday = parseBirthday(birthdayParts);
     if (!birthday) {
       return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03 1988.");
     }
@@ -250,36 +249,8 @@ function RegisterForm({ slug, merchant, color, onDone }: {
           E-mailadres <span className="muted small">(aanbevolen, om uw kaart terug te vinden op een nieuwe gsm)</span>
           <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <fieldset className="birthday">
-          <legend>Verjaardag <span className="muted small">(voor een verrassing op uw verjaardag)</span></legend>
-          <div className="birthday-fields">
-            <label>
-              <span className="visually-hidden">Dag</span>
-              <input required inputMode="numeric" autoComplete="bday-day" placeholder="DD" maxLength={2}
-                value={bDay} onChange={(e) => {
-                  const v = digits(e.target.value, 2);
-                  setBDay(v);
-                  if (v.length === 2) focusNext(e.target);
-                }} />
-            </label>
-            <span aria-hidden="true">/</span>
-            <label>
-              <span className="visually-hidden">Maand</span>
-              <input required inputMode="numeric" autoComplete="bday-month" placeholder="MM" maxLength={2}
-                value={bMonth} onChange={(e) => {
-                  const v = digits(e.target.value, 2);
-                  setBMonth(v);
-                  if (v.length === 2) focusNext(e.target);
-                }} />
-            </label>
-            <span aria-hidden="true">/</span>
-            <label>
-              <span className="visually-hidden">Jaar</span>
-              <input required inputMode="numeric" autoComplete="bday-year" placeholder="JJJJ" maxLength={4}
-                className="year" value={bYear} onChange={(e) => setBYear(digits(e.target.value, 4))} />
-            </label>
-          </div>
-        </fieldset>
+        <BirthdayInput value={birthdayParts} onChange={setBirthdayParts}
+                       legend="Verjaardag" hint="(voor een verrassing op uw verjaardag)" />
         <label className="row">
           <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} required />
           <span>Ik ga akkoord dat {merchant.name} deze gegevens bewaart voor mijn klantenkaart.</span>
@@ -291,23 +262,4 @@ function RegisterForm({ slug, merchant, color, onDone }: {
       </form>
     </section>
   );
-}
-
-function digits(value: string, max: number) {
-  return value.replace(/\D/g, "").slice(0, max);
-}
-
-function focusNext(input: HTMLInputElement) {
-  const fields = Array.from(input.closest(".birthday-fields")?.querySelectorAll("input") ?? []);
-  fields[fields.indexOf(input) + 1]?.focus();
-}
-
-// Geeft "JJJJ-MM-DD" terug, of null als de datum niet bestaat of in de toekomst ligt.
-function parseBirthday(day: string, month: string, year: string): string | null {
-  const d = Number(day), m = Number(month), y = Number(year);
-  if (year.length !== 4 || !d || !m || y < 1900) return null;
-  const date = new Date(Date.UTC(y, m - 1, d));
-  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
-  if (date.getTime() > Date.now()) return null;
-  return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
 }

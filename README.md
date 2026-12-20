@@ -33,7 +33,16 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 - Klant zonder gsm? Opzoeken op naam of e-mail en manueel stempels geven.
 - Tabblad QR-bordje: afdrukken of als afbeelding downloaden.
 
-Volgende stap: klantfiche, bewerken, correcties met reden en de medewerkersoptie (stap 3).
+**Stap 3 (klantfiche, correcties en medewerkers)** is klaar:
+
+- Klantenlijst met zoeken en sorteren (ook op eerstvolgende verjaardag). Tik op een klant voor de fiche: gegevens, verjaardag, stempelkaart, tegoed en geschiedenis.
+- Gegevens aanpassen, en een klant verwijderen op zijn vraag (privacy).
+- Stempels corrigeren met een verplichte reden. Elke correctie komt in het logboek.
+- Logboek: elke stempel, correctie, inwisseling en weigering, met wie het deed.
+- Medewerkers met pincode (optie, standaard uit): kassier of beheerder. Zie [0007](docs/decisions/0007-medewerkers-met-pincode.md).
+- Werkt op gsm, tablet en computer.
+
+Volgende stap: de Wallet-kaart (stap 4).
 
 ## Lokaal uitproberen
 
