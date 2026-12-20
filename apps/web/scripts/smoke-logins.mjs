@@ -140,6 +140,61 @@ await check("Bakkerij Moriau ziet de nieuwe handelaar niet", async () => {
   assert.deepEqual(data.map((m) => m.slug), ["bakkerij-moriau"]);
 });
 
+// ---------------------------------------------------------------------
+// Stap 2: klant scant, vraagt aan, kassa keurt goed (met live update)
+// ---------------------------------------------------------------------
+const klant = client();
+let requestId;
+await check("klant krijgt een anonieme sessie op de klantenpagina", async () => {
+  const { error } = await klant.auth.signInAnonymously();
+  assert.ifError(error);
+  const { data } = await klant.rpc("public_merchant", { p_slug: "bakkerij-moriau" });
+  assert.equal(data.name, "Bakkerij Moriau");
+});
+
+await check("klant registreert en krijgt 1 welkomststempel", async () => {
+  const { data, error } = await klant.rpc("customer_register", {
+    p_slug: "bakkerij-moriau", p_first_name: "Rooktest", p_email: "rooktest@demo.test", p_accept_privacy: true,
+  });
+  assert.ifError(error);
+  assert.equal(data.stamp_balance, 1);
+});
+
+await check("klant vraagt een stempel aan", async () => {
+  const { data, error } = await klant.rpc("request_stamp", { p_slug: "bakkerij-moriau" });
+  assert.ifError(error);
+  requestId = data;
+});
+
+await check("kassa ziet de aanvraag, keurt 3 broden goed en de gsm krijgt dat live binnen", async () => {
+  const { data: queue } = await bakker.from("scan_requests").select("id").eq("status", "pending");
+  assert.ok(queue.some((r) => r.id === requestId), "aanvraag niet in de wachtrij");
+
+  const received = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("geen live update binnen 15 seconden")), 15000);
+    const channel = klant
+      .channel("rooktest")
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "scan_requests", filter: `id=eq.${requestId}` },
+        (payload) => { clearTimeout(timer); klant.removeChannel(channel); resolve(payload.new); })
+      .subscribe(async (status) => {
+        if (status !== "SUBSCRIBED") return;
+        await new Promise((r) => setTimeout(r, 1000));
+        const { error } = await bakker.rpc("approve_request", { p_request_id: requestId, p_count: 3 });
+        if (error) reject(error);
+      });
+  });
+  const row = await received;
+  assert.equal(row.status, "approved");
+  assert.equal(row.stamps_awarded, 3);
+  const { data: card } = await klant.rpc("customer_card", { p_slug: "bakkerij-moriau" });
+  assert.equal(card.stamp_balance, 4);
+});
+
+await check("klant kan geen klantgegevens van anderen lezen", async () => {
+  const { data } = await klant.from("customers").select("id");
+  assert.equal((data ?? []).length, 0);
+});
+
 if (failures) {
   console.log(`\n${failures} controle(s) mislukt`);
   process.exit(1);

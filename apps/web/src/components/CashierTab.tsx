@@ -1,0 +1,227 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { supabase, errorText } from "../lib/supabase";
+import type { MerchantInfo } from "../pages/MerchantHomePage";
+
+type QueueItem = {
+  id: string;
+  created_at: string;
+  customer: { id: string; first_name: string; last_name: string | null; stamp_balance: number; reward_credits: number };
+};
+type FoundCustomer = QueueItem["customer"] & { email: string | null };
+type Flash = { kind: "success" | "error" | "info"; text: string } | null;
+
+const EXPIRY_MS = 10 * 60 * 1000;
+
+function beep() {
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.4);
+  } catch {
+    /* geen geluid mogelijk */
+  }
+}
+
+function resultText(name: string, r: { stamps_added: number; stamp_balance: number; rewards_earned: number }) {
+  const base = `${name}: +${r.stamps_added}, nu ${r.stamp_balance} stempels.`;
+  return r.rewards_earned > 0 ? `${base} 🎁 ${r.rewards_earned > 1 ? `${r.rewards_earned} beloningen` : "Beloning"} verdiend!` : base;
+}
+
+export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
+  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [flash, setFlash] = useState<Flash>(null);
+  const [live, setLive] = useState(false);
+  const known = useRef<Set<string> | null>(null);
+
+  const loadQueue = useCallback(async () => {
+    const since = new Date(Date.now() - EXPIRY_MS).toISOString();
+    const { data } = await supabase
+      .from("scan_requests")
+      .select("id, created_at, customer:customers(id, first_name, last_name, stamp_balance, reward_credits)")
+      .eq("merchant_id", merchant.id)
+      .eq("status", "pending")
+      .gt("created_at", since)
+      .order("created_at");
+    const items = (data ?? []) as unknown as QueueItem[];
+    // Geluid bij een nieuwe aanvraag (niet bij het eerste laden)
+    if (known.current && items.some((i) => !known.current!.has(i.id))) beep();
+    known.current = new Set(items.map((i) => i.id));
+    setQueue(items);
+  }, [merchant.id]);
+
+  useEffect(() => {
+    loadQueue();
+    const channel = supabase
+      .channel(`kassa-${merchant.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "scan_requests", filter: `merchant_id=eq.${merchant.id}` },
+        () => loadQueue(),
+      )
+      .subscribe((status) => setLive(status === "SUBSCRIBED"));
+    // Reserve: elke 15 seconden opnieuw laden, en verlopen aanvragen opruimen
+    const timer = window.setInterval(loadQueue, 15000);
+    return () => {
+      supabase.removeChannel(channel);
+      window.clearInterval(timer);
+    };
+  }, [merchant.id, loadQueue]);
+
+  async function approve(item: QueueItem, count: number) {
+    const { data, error } = await supabase.rpc("approve_request", { p_request_id: item.id, p_count: count });
+    if (error) setFlash({ kind: "error", text: errorText(error) });
+    else setFlash({ kind: "success", text: resultText(item.customer.first_name, data) });
+    loadQueue();
+  }
+
+  async function reject(item: QueueItem) {
+    const { error } = await supabase.rpc("reject_request", { p_request_id: item.id });
+    setFlash(error ? { kind: "error", text: errorText(error) } : { kind: "info", text: `Aanvraag van ${item.customer.first_name} geweigerd.` });
+    loadQueue();
+  }
+
+  async function redeem(customer: { id: string; first_name: string }) {
+    const { data, error } = await supabase.rpc("redeem_reward", { p_customer_id: customer.id });
+    setFlash(error ? { kind: "error", text: errorText(error) }
+                   : { kind: "success", text: `${customer.first_name}: ${data.reward_title} meegegeven.` });
+    loadQueue();
+  }
+
+  return (
+    <div className="stack-lg">
+      {flash && <p className={`notice ${flash.kind}`} role="status">{flash.text}</p>}
+
+      <section className="card">
+        <div className="row-between">
+          <h2>Wachtrij</h2>
+          <span className={live ? "live on" : "live"}>{live ? "● live" : "○ verbinden…"}</span>
+        </div>
+        {queue.length === 0 ? (
+          <p className="muted">Geen aanvragen. Zodra een klant het bordje scant en een stempel aanvraagt, verschijnt hij hier.</p>
+        ) : (
+          <ul className="queue">
+            {queue.map((item) => (
+              <QueueRow key={item.id} item={item} onApprove={approve} onReject={reject} onRedeem={redeem} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <ManualLookup merchantId={merchant.id} onFlash={setFlash} onRedeem={redeem} />
+    </div>
+  );
+}
+
+function CountButtons({ onPick }: { onPick: (n: number) => void }) {
+  const [custom, setCustom] = useState("");
+  return (
+    <div className="count-buttons">
+      {[1, 2, 3].map((n) => (
+        <button key={n} onClick={() => onPick(n)}>+{n}</button>
+      ))}
+      <input aria-label="Ander aantal" inputMode="numeric" placeholder="aantal" value={custom}
+             onChange={(e) => setCustom(e.target.value.replace(/\D/g, ""))} />
+      <button className="secondary" disabled={!custom} onClick={() => { onPick(Number(custom)); setCustom(""); }}>
+        Ok
+      </button>
+    </div>
+  );
+}
+
+function QueueRow({ item, onApprove, onReject, onRedeem }: {
+  item: QueueItem;
+  onApprove: (i: QueueItem, n: number) => void;
+  onReject: (i: QueueItem) => void;
+  onRedeem: (c: QueueItem["customer"]) => void;
+}) {
+  const c = item.customer;
+  return (
+    <li className="queue-item">
+      <div>
+        <strong>{c.first_name} {c.last_name ?? ""}</strong>
+        <div className="muted small">
+          {c.stamp_balance} stempels · aangevraagd om{" "}
+          {new Date(item.created_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })}
+        </div>
+        {c.reward_credits > 0 && (
+          <div className="reward-tag">
+            🎁 {c.reward_credits} beloning{c.reward_credits > 1 ? "en" : ""} tegoed{" "}
+            <button className="link" onClick={() => onRedeem(c)}>Inwisselen</button>
+          </div>
+        )}
+      </div>
+      <div className="queue-actions">
+        <span className="muted small">Aantal broden goedkeuren:</span>
+        <CountButtons onPick={(n) => onApprove(item, n)} />
+        <button className="secondary small" onClick={() => onReject(item)}>Weigeren</button>
+      </div>
+    </li>
+  );
+}
+
+// Klant zonder gsm bij de hand: opzoeken op naam of e-mail en manueel stempels geven.
+function ManualLookup({ merchantId, onFlash, onRedeem }: {
+  merchantId: string;
+  onFlash: (f: Flash) => void;
+  onRedeem: (c: { id: string; first_name: string }) => Promise<void>;
+}) {
+  const [term, setTerm] = useState("");
+  const [results, setResults] = useState<FoundCustomer[]>([]);
+
+  const search = useCallback(async (q: string) => {
+    const clean = q.trim().replace(/[%,()]/g, "");
+    if (clean.length < 2) return setResults([]);
+    const { data } = await supabase
+      .from("customers")
+      .select("id, first_name, last_name, email, stamp_balance, reward_credits")
+      .eq("merchant_id", merchantId)
+      .or(`first_name.ilike.%${clean}%,last_name.ilike.%${clean}%,email.ilike.%${clean}%`)
+      .order("first_name")
+      .limit(8);
+    setResults((data ?? []) as FoundCustomer[]);
+  }, [merchantId]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => search(term), 250);
+    return () => window.clearTimeout(t);
+  }, [term, search]);
+
+  async function award(c: FoundCustomer, n: number) {
+    const { data, error } = await supabase.rpc("award_stamps", { p_customer_id: c.id, p_count: n });
+    onFlash(error ? { kind: "error", text: errorText(error) } : { kind: "success", text: resultText(c.first_name, data) });
+    search(term);
+  }
+
+  return (
+    <section className="card">
+      <h2>Klant opzoeken</h2>
+      <p className="muted small">Voor een klant die zijn gsm niet bij heeft.</p>
+      <input type="search" placeholder="Naam of e-mailadres" value={term} onChange={(e) => setTerm(e.target.value)} />
+      {results.length > 0 && (
+        <ul className="queue">
+          {results.map((c) => (
+            <li key={c.id} className="queue-item">
+              <div>
+                <strong>{c.first_name} {c.last_name ?? ""}</strong>
+                <div className="muted small">{c.email ?? "geen e-mail"} · {c.stamp_balance} stempels</div>
+                {c.reward_credits > 0 && (
+                  <div className="reward-tag">
+                    🎁 {c.reward_credits} tegoed{" "}
+                    <button className="link" onClick={() => onRedeem(c).then(() => search(term))}>Inwisselen</button>
+                  </div>
+                )}
+              </div>
+              <div className="queue-actions"><CountButtons onPick={(n) => award(c, n)} /></div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

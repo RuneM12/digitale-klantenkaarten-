@@ -9,3 +9,4 @@ Elke beslissing krijgt een kort bestand: wat we kozen, waarom, en wat het altern
 | [0003](0003-logins-en-rollen.md) | Logins en rollen: beheerder, eigenaar, medewerker, klant | aanvaard |
 | [0004](0004-lokaal-eerst.md) | Eerst lokaal bouwen, Supabase-account pas wanneer nodig | aanvaard |
 | [0005](0005-saldo-enkel-via-server.md) | Saldo's enkel via serverfuncties | aanvaard |
+| [0006](0006-klant-zonder-wachtwoord.md) | Klant zonder app of wachtwoord (anonieme sessie) | aanvaard |

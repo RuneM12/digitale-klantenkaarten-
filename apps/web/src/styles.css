@@ -60,3 +60,59 @@ table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 0.55rem 0.4rem; border-bottom: 1px solid #eee; }
 th { font-size: 0.8rem; color: #6b7280; font-weight: 600; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- Stap 2: kassa, klantenpagina, QR-bordje ---------- */
+.stack-lg { display: flex; flex-direction: column; gap: 1.25rem; }
+.row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.row-between { display: flex; justify-content: space-between; align-items: center; }
+.notice { margin: 0; padding: 0.75rem 1rem; border-radius: 10px; font-weight: 500; }
+.notice.success { background: #dcfce7; color: #14532d; }
+.notice.info { background: #e0f2fe; color: #0c4a6e; }
+.notice.error { background: #fee2e2; color: #7f1d1d; }
+.center-text { text-align: center; }
+a.button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.65rem 1rem;
+  border-radius: 8px; font-weight: 600; text-decoration: none; background: #1f2937; color: #fff; }
+a.button.secondary { background: #fff; color: #1f2937; border: 1px solid #d1d5db; }
+
+.tabs { display: flex; gap: 0.25rem; }
+.tab { background: transparent; color: #fff; opacity: 0.75; min-height: 38px; padding: 0.4rem 0.9rem; }
+.tab.active { opacity: 1; background: rgb(255 255 255 / 0.18); }
+@media (max-width: 640px) { .topbar { flex-wrap: wrap; } .tabs { order: 3; width: 100%; } }
+
+.live { font-size: 0.8rem; color: #9ca3af; }
+.live.on { color: #16a34a; }
+.queue { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.queue-item { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 0.9rem 1rem;
+  border: 1px solid #e5e7eb; border-radius: 10px; }
+.queue-actions { display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-end; }
+.count-buttons { display: flex; gap: 0.4rem; align-items: center; }
+.count-buttons button { min-width: 52px; font-variant-numeric: tabular-nums; }
+.count-buttons input { width: 80px; }
+.reward-tag { margin-top: 0.35rem; font-size: 0.9rem; color: #92400e; }
+
+.customer { min-height: 100vh; }
+.customer-head { color: #fff; padding: 1.75rem 1.25rem 2.5rem; text-align: center; position: relative; }
+.customer-head h1 { font-size: 1.6rem; margin: 0; }
+.customer-head p { margin: 0.25rem 0 0; opacity: 0.85; }
+.customer-head .badge { position: absolute; top: 0.75rem; right: 0.75rem; }
+.customer-body { max-width: 480px; margin: -1.5rem auto 0; padding: 0 1rem 2rem; display: flex; flex-direction: column; gap: 1rem; }
+.customer-body .card { padding: 1.25rem; }
+button.big { width: 100%; min-height: 60px; font-size: 1.15rem; border-radius: 14px; }
+.card.reward { border: 2px solid; text-align: center; }
+.card.reward p { margin: 0.25rem 0 0; }
+.stamps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.6rem; margin: 0.5rem 0 1rem; }
+.stamp { aspect-ratio: 1; border-radius: 50%; border: 2px dashed; display: flex; align-items: center; justify-content: center;
+  color: #9ca3af; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.stamp.filled { border-style: solid; color: #fff; font-size: 1.2rem; font-weight: 700; }
+.plain { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.pulse { width: 18px; height: 18px; border-radius: 50%; margin: 0.25rem auto 0.5rem; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+
+.qr-sign { text-align: center; display: flex; flex-direction: column; gap: 1rem; align-items: center; }
+.big-text { font-size: 1.2rem; font-weight: 600; }
+@media print {
+  .topbar, .no-print { display: none !important; }
+  .card { box-shadow: none; }
+  body { background: #fff; }
+}

@@ -25,7 +25,15 @@ De eerste zaak op het platform is de fictieve demozaak **Bakkerij Moriau**, om a
 - Beheerscherm voor de platformbeheerder, met tweestapsverificatie. Daar maak je een nieuwe handelaar aan; de eigenaar krijgt een e-mail om zijn wachtwoord te kiezen.
 - Startscherm voor de handelaar met zijn klantenlijst.
 
-Volgende stap: klantenpagina en kassatabblad (stempels en punten toekennen, live updates).
+**Stap 2 (scannen en goedkeuren)** is klaar:
+
+- Klantenpagina `/s/<zaak>`: de klant scant het QR-bordje, maakt zonder app of wachtwoord een kaart aan en krijgt de welkomststempel.
+- "Stempel aanvragen" verschijnt live op de kassa, met een geluidje. De kassa kiest het aantal broden (+1, +2, +3 of een ander getal) en keurt goed of weigert. De gsm van de klant toont het resultaat meteen.
+- Volle kaart = beloning als tegoed; het overschot loopt door. Inwisselen aan de kassa.
+- Klant zonder gsm? Opzoeken op naam of e-mail en manueel stempels geven.
+- Tabblad QR-bordje: afdrukken of als afbeelding downloaden.
+
+Volgende stap: klantfiche, bewerken, correcties met reden en de medewerkersoptie (stap 3).
 
 ## Lokaal uitproberen
 
@@ -41,6 +49,8 @@ cp .env.example .env.local     # vul de "Publishable" of "anon" key in die stap 
 npm install
 npm run dev                    # open http://localhost:5173
 ```
+
+De klantenpagina van de demozaak: http://localhost:5173/s/bakkerij-moriau. Open ze in een ander browservenster (of op je gsm zodra de app online staat) en vraag een stempel aan. Op de kassa verschijnt de aanvraag live.
 
 Testlogins (enkel lokaal):
 
