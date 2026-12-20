@@ -131,8 +131,11 @@ select is((public.am_i_platform_admin() ->> 'mfa_ok')::boolean, false, 'am_i_pla
 reset role;
 
 select pg_temp.login_als('00000000-0000-0000-0000-0000000000ad', 'aal2');
-select is((select count(*)::int from public.merchants), 2, 'beheerder met tweestapsverificatie ziet alle zaken');
-select is((select count(*)::int from public.customers), 3, 'beheerder met tweestapsverificatie ziet alle klanten (support)');
+select is((select count(*)::int from public.merchants where slug in ('zaak-a', 'zaak-b')), 2,
+  'beheerder met tweestapsverificatie ziet alle zaken');
+select is((select count(*)::int from public.customers
+           where merchant_id in ('10000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000b')), 3,
+  'beheerder met tweestapsverificatie ziet alle klanten (support)');
 select lives_ok(
   $$insert into public.merchants (slug, name) values ('zaak-c', 'Zaak C')$$,
   'beheerder kan een zaak aanmaken');
