@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0
       - name: Supabase lokaal starten
         run: supabase start
       - name: Beveiligingstests (afscherming tussen handelaars)
@@ -48,3 +48,9 @@ jobs:
           npm ci
           eval "$(supabase status -o env | sed 's/^/export /')"
           SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}" node scripts/smoke-logins.mjs
+      - name: Diagnose bij een fout
+        if: failure()
+        run: |
+          docker ps --format '{{.Names}}'
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -c "select * from pg_publication_tables;" -c "select slot_name, active from pg_replication_slots;" || true
+          docker logs $(docker ps --format '{{.Names}}' | grep realtime) 2>&1 | tail -60 || true

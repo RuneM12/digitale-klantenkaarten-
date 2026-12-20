@@ -12,3 +12,14 @@ if (!url || !anonKey) {
 export const supabase = createClient(url, anonKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
+
+// Aparte sessie voor de klantenpagina. Zo kan een handelaar op dezelfde
+// laptop ingelogd blijven terwijl hij de klantenpagina demonstreert.
+export const customerClient = createClient(url, anonKey, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "klantenkaart-klant" },
+});
+
+/** Leesbare foutmelding uit een databasefout. */
+export function errorText(error: { message?: string } | null | undefined, fallback = "Er liep iets mis.") {
+  return error?.message && !/^(JWT|fetch|Failed)/i.test(error.message) ? error.message : fallback;
+}

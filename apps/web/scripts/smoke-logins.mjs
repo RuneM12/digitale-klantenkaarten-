@@ -26,6 +26,35 @@ assert.ok(key, "SUPABASE_ANON_KEY ontbreekt");
 
 const client = () => createClient(url, key, { auth: { persistSession: false } });
 let failures = 0;
+
+// Live-kanaal openen en wachten tot Realtime meldt dat de databasekoppeling klaar is.
+// ("SUBSCRIBED" komt vroeger binnen; wijzigingen daartussen zouden gemist worden.)
+function listen(sb, name, change, onEvent) {
+  return new Promise((resolve, reject) => {
+    const log = [];
+    const timer = setTimeout(() => reject(new Error(`live-kanaal niet klaar binnen 30 s (${log.join(" > ")})`)), 30000);
+    const channel = sb
+      .channel(name)
+      .on("postgres_changes", change, (payload) => onEvent(payload.new))
+      .on("system", {}, (msg) => {
+        log.push(`${msg.extension ?? "?"}:${msg.status ?? "?"}`);
+        if (msg.extension === "postgres_changes" && msg.status === "ok") {
+          clearTimeout(timer);
+          resolve(channel);
+        }
+      })
+      .subscribe((status, err) => log.push(err ? `${status}(${err.message})` : status));
+  });
+}
+
+function waitFor(label, ms = 15000) {
+  let done;
+  const promise = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`geen live update: ${label}`)), ms);
+    done = (value) => { clearTimeout(timer); resolve(value); };
+  });
+  return { promise, done };
+}
 async function check(name, fn) {
   try {
     await fn();
@@ -42,45 +71,48 @@ await check("niet ingelogd: geen klanten zichtbaar", async () => {
 });
 
 await check("verkeerd wachtwoord wordt geweigerd", async () => {
-  const { error } = await client().auth.signInWithPassword({ email: "bakkerij@demo.test", password: "fout-wachtwoord1" });
+  const { error } = await client().auth.signInWithPassword({ email: "bakker@demo.test", password: "fout-wachtwoord1" });
   assert.ok(error, "inloggen lukte met fout wachtwoord");
 });
 
-await check("registreren door een buitenstaander is uitgeschakeld", async () => {
-  const { error } = await client().auth.signUp({ email: "nieuw@demo.test", password: "Willekeurig123" });
-  assert.ok(error, "registratie lukte");
+await check("een buitenstaander die zich registreert krijgt geen sessie en geen toegang", async () => {
+  const vreemde = client();
+  const { data } = await vreemde.auth.signUp({ email: "nieuw@demo.test", password: "Willekeurig123" });
+  assert.equal(data?.session ?? null, null, "kreeg meteen een sessie zonder e-mailbevestiging");
+  const { data: rows } = await vreemde.from("merchants").select("id");
+  assert.equal((rows ?? []).length, 0);
 });
 
 const bakker = client();
-await check("Bakkerij Moriau kan inloggen", async () => {
-  const { error } = await bakker.auth.signInWithPassword({ email: "bakkerij@demo.test", password: "Demo-wachtwoord1" });
+await check("Rune The Baker kan inloggen", async () => {
+  const { error } = await bakker.auth.signInWithPassword({ email: "bakker@demo.test", password: "Demo-wachtwoord1" });
   assert.ifError(error);
 });
 
-await check("Bakkerij Moriau ziet enkel zijn eigen zaak", async () => {
+await check("Rune The Baker ziet enkel zijn eigen zaak", async () => {
   const { data, error } = await bakker.rpc("my_merchants");
   assert.ifError(error);
-  assert.deepEqual(data.map((m) => m.name), ["Bakkerij Moriau"]);
+  assert.deepEqual(data.map((m) => m.name), ["Rune The Baker"]);
 });
 
-await check("Bakkerij Moriau ziet zijn 5 demoklanten", async () => {
+await check("Rune The Baker ziet zijn 5 demoklanten", async () => {
   const { data, error } = await bakker.from("customers").select("id");
   assert.ifError(error);
   assert.equal(data.length, 5);
 });
 
-await check("Bakkerij Moriau kan saldo niet rechtstreeks wijzigen", async () => {
+await check("Rune The Baker kan saldo niet rechtstreeks wijzigen", async () => {
   const { error } = await bakker.from("customers").update({ stamp_balance: 99 }).eq("first_name", "Sofie");
   assert.ok(error, "saldo-wijziging werd aanvaard");
 });
 
-await check("Bakkerij Moriau is geen beheerder", async () => {
+await check("Rune The Baker is geen beheerder", async () => {
   const { data, error } = await bakker.rpc("am_i_platform_admin");
   assert.ifError(error);
   assert.equal(data.is_admin, false);
 });
 
-await check("Bakkerij Moriau kan geen handelaar aanmaken via de serverfunctie", async () => {
+await check("Rune The Baker kan geen handelaar aanmaken via de serverfunctie", async () => {
   const { error } = await bakker.functions.invoke("admin-create-merchant", {
     body: { name: "Indringer", slug: "indringer", owner_email: "x@demo.test" },
   });
@@ -117,7 +149,7 @@ await check("beheerder koppelt een authenticator-app en ziet daarna alle handela
   });
   assert.ifError(verifyError);
   const { data } = await beheer.from("merchants").select("name");
-  assert.ok(data.some((m) => m.name === "Bakkerij Moriau"));
+  assert.ok(data.some((m) => m.name === "Rune The Baker"));
 });
 
 await check("beheerder maakt een nieuwe handelaar aan en nodigt de eigenaar uit", async () => {
@@ -135,9 +167,60 @@ await check("dezelfde link een tweede keer aanmaken wordt geweigerd", async () =
   assert.equal(error?.context?.status, 409);
 });
 
-await check("Bakkerij Moriau ziet de nieuwe handelaar niet", async () => {
+await check("Rune The Baker ziet de nieuwe handelaar niet", async () => {
   const { data } = await bakker.from("merchants").select("slug");
-  assert.deepEqual(data.map((m) => m.slug), ["bakkerij-moriau"]);
+  assert.deepEqual(data.map((m) => m.slug), ["rune-the-baker"]);
+});
+
+// ---------------------------------------------------------------------
+// Stap 2: klant scant, vraagt aan, kassa keurt goed (met live update)
+// ---------------------------------------------------------------------
+const klant = client();
+let requestId;
+await check("klant krijgt een anonieme sessie op de klantenpagina", async () => {
+  const { error } = await klant.auth.signInAnonymously();
+  assert.ifError(error);
+  const { data } = await klant.rpc("public_merchant", { p_slug: "rune-the-baker" });
+  assert.equal(data.name, "Rune The Baker");
+});
+
+await check("klant registreert en krijgt 1 welkomststempel", async () => {
+  const { data, error } = await klant.rpc("customer_register", {
+    p_slug: "rune-the-baker", p_first_name: "Rooktest", p_email: "rooktest@demo.test", p_accept_privacy: true,
+  });
+  assert.ifError(error);
+  assert.equal(data.stamp_balance, 1);
+});
+
+await check("klant vraagt een stempel aan en de kassa krijgt dat live binnen", async () => {
+  const event = waitFor("kassa kreeg de nieuwe aanvraag niet");
+  const channel = await listen(bakker, "rooktest-kassa",
+    { event: "INSERT", schema: "public", table: "scan_requests" }, event.done);
+  const { data, error } = await klant.rpc("request_stamp", { p_slug: "rune-the-baker" });
+  assert.ifError(error);
+  requestId = data;
+  const row = await event.promise;
+  bakker.removeChannel(channel);
+  assert.equal(row.id, requestId);
+});
+
+await check("kassa keurt 3 broden goed en de gsm van de klant krijgt dat live binnen", async () => {
+  const event = waitFor("gsm kreeg de goedkeuring niet");
+  const channel = await listen(klant, "rooktest-klant",
+    { event: "UPDATE", schema: "public", table: "scan_requests", filter: `id=eq.${requestId}` }, event.done);
+  const { error } = await bakker.rpc("approve_request", { p_request_id: requestId, p_count: 3 });
+  assert.ifError(error);
+  const row = await event.promise;
+  klant.removeChannel(channel);
+  assert.equal(row.status, "approved");
+  assert.equal(row.stamps_awarded, 3);
+  const { data: card } = await klant.rpc("customer_card", { p_slug: "rune-the-baker" });
+  assert.equal(card.stamp_balance, 4);
+});
+
+await check("klant kan geen klantgegevens van anderen lezen", async () => {
+  const { data } = await klant.from("customers").select("id");
+  assert.equal((data ?? []).length, 0);
 });
 
 if (failures) {

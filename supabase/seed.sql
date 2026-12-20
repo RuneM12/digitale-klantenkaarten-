@@ -4,7 +4,7 @@
 --
 -- Logins (enkel lokaal!):
 --   Platformbeheerder : beheerder@demo.test  /  Demo-wachtwoord1
---   Bakkerij Moriau   : bakkerij@demo.test   /  Demo-wachtwoord1
+--   Rune The Baker   : bakker@demo.test   /  Demo-wachtwoord1
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -19,8 +19,8 @@ insert into auth.users (
    'beheerder@demo.test', extensions.crypt('Demo-wachtwoord1', extensions.gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{"name":"Platformbeheerder"}', now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', 'a0000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated',
-   'bakkerij@demo.test', extensions.crypt('Demo-wachtwoord1', extensions.gen_salt('bf')), now(),
-   '{"provider":"email","providers":["email"]}', '{"name":"Bakkerij Moriau"}', now(), now(), '', '', '', '');
+   'bakker@demo.test', extensions.crypt('Demo-wachtwoord1', extensions.gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{"name":"Rune The Baker"}', now(), now(), '', '', '', '');
 
 insert into auth.identities (id, provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
 select gen_random_uuid(), u.id::text, u.id,
@@ -32,19 +32,22 @@ where u.id in ('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-
 insert into public.platform_admins (user_id) values ('a0000000-0000-4000-8000-000000000001');
 
 -- ---------------------------------------------------------------------
--- Demozaak: Bakkerij Moriau (fictief)
+-- Demozaak: Rune The Baker (fictief)
 -- Zuurdesembrood in 5 smaken. Stempelkaart van 10, welkomststempel 1,
 -- 1 stempel per brood, 10 stempels = 1 gratis brood naar keuze.
 -- ---------------------------------------------------------------------
 insert into public.merchants (
   id, slug, name, loyalty_mode, stamp_goal, welcome_stamps, staff_mode, branding, is_demo
 ) values (
-  'b0000000-0000-4000-8000-000000000001', 'bakkerij-moriau', 'Bakkerij Moriau', 'stamps', 10, 1, false,
+  'b0000000-0000-4000-8000-000000000001', 'rune-the-baker', 'Rune The Baker', 'stamps', 10, 1, false,
   jsonb_build_object(
-    'primary_color', '#8B5E34',
-    'accent_color',  '#F3E7D3',
-    'tagline',       'Zuurdesembrood, elke dag vers',
-    'products',      jsonb_build_array('Klassiek wit', 'Volkoren', 'Rogge', 'Noten en rozijnen', 'Spelt')
+    'primary_color',    '#1B2F5E',   -- donkerblauw: logo, knoppen, stempels
+    'highlight_color',  '#B8894F',   -- goudbruin accent
+    'accent_color',     '#F7F1E6',   -- crème achtergrond klantenpagina
+    'background_color', '#FFFFFF',
+    'tagline',          'Zuurdesembrood, elke dag vers',
+    'logo_text',        jsonb_build_object('title', 'Rune The Baker', 'subtitle', 'zuurdesembrood', 'illustration', 'sourdough'),
+    'products',         jsonb_build_array('Klassiek wit', 'Volkoren', 'Rogge', 'Noten en rozijnen', 'Spelt')
   ),
   true
 );
