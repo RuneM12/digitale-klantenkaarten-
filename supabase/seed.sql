@@ -41,10 +41,13 @@ insert into public.merchants (
 ) values (
   'b0000000-0000-4000-8000-000000000001', 'rune-the-baker', 'Rune The Baker', 'stamps', 10, 1, false,
   jsonb_build_object(
-    'primary_color', '#8B5E34',
-    'accent_color',  '#F3E7D3',
-    'tagline',       'Zuurdesembrood, elke dag vers',
-    'products',      jsonb_build_array('Klassiek wit', 'Volkoren', 'Rogge', 'Noten en rozijnen', 'Spelt')
+    'primary_color',    '#1B2F5E',   -- donkerblauw: logo, knoppen, stempels
+    'highlight_color',  '#B8894F',   -- goudbruin accent
+    'accent_color',     '#F7F1E6',   -- crème achtergrond klantenpagina
+    'background_color', '#FFFFFF',
+    'tagline',          'Zuurdesembrood, elke dag vers',
+    'logo_text',        jsonb_build_object('title', 'Rune The Baker', 'subtitle', 'zuurdesembrood'),
+    'products',         jsonb_build_array('Klassiek wit', 'Volkoren', 'Rogge', 'Noten en rozijnen', 'Spelt')
   ),
   true
 );

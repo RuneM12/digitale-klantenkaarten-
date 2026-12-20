@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { customerClient as sb, errorText } from "../lib/supabase";
 import { StampGrid } from "../components/StampGrid";
+import { TextLogo, type LogoText } from "../components/TextLogo";
 
 type Merchant = {
   id: string;
@@ -10,7 +11,14 @@ type Merchant = {
   stamp_goal: number;
   is_demo: boolean;
   reward_title: string | null;
-  branding: { primary_color?: string; accent_color?: string; tagline?: string };
+  branding: {
+    primary_color?: string;
+    accent_color?: string;
+    highlight_color?: string;
+    background_color?: string;
+    tagline?: string;
+    logo_text?: LogoText;
+  };
 };
 type Card = {
   first_name: string;
@@ -113,14 +121,23 @@ export function CustomerPage() {
 
   const color = merchant.branding.primary_color ?? "#334155";
   const accent = merchant.branding.accent_color ?? "#f1f5f9";
+  const logo = merchant.branding.logo_text;
 
   return (
     <div className="customer" style={{ background: accent }}>
-      <header className="customer-head" style={{ background: color }}>
-        <h1>{merchant.name}</h1>
-        {merchant.branding.tagline && <p>{merchant.branding.tagline}</p>}
-        {merchant.is_demo && <span className="badge">demo</span>}
-      </header>
+      {logo ? (
+        <header className="customer-head light" style={{ background: merchant.branding.background_color ?? "#fff" }}>
+          <h1 className="visually-hidden">{merchant.name}</h1>
+          <TextLogo logo={logo} color={color} accent={merchant.branding.highlight_color} />
+          {merchant.is_demo && <span className="badge">demo</span>}
+        </header>
+      ) : (
+        <header className="customer-head" style={{ background: color }}>
+          <h1>{merchant.name}</h1>
+          {merchant.branding.tagline && <p>{merchant.branding.tagline}</p>}
+          {merchant.is_demo && <span className="badge">demo</span>}
+        </header>
+      )}
 
       <main className="customer-body">
         {notice && <p className={`notice ${notice.kind}`} role="status">{notice.text}</p>}
@@ -143,7 +160,7 @@ export function CustomerPage() {
             </section>
 
             {card.reward_credits > 0 && (
-              <section className="card reward" style={{ borderColor: color }}>
+              <section className="card reward" style={{ borderColor: merchant.branding.highlight_color ?? color }}>
                 <strong>🎁 {card.reward_credits > 1 ? `${card.reward_credits}× ` : ""}{merchant.reward_title ?? "Beloning"}</strong>
                 <p>Staat klaar. Vraag het aan de kassa wanneer u wil.</p>
               </section>

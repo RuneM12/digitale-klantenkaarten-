@@ -119,3 +119,18 @@ button.big { width: 100%; min-height: 60px; font-size: 1.15rem; border-radius: 1
 .customer-body { position: relative; z-index: 1; }
 label.row { flex-wrap: nowrap; align-items: flex-start; }
 label.row input[type="checkbox"] { margin-top: 0.2rem; flex: none; width: 1.1rem; height: 1.1rem; }
+
+/* ---------- Tekstlogo ---------- */
+.text-logo { display: inline-flex; flex-direction: column; align-items: center; line-height: 1; }
+.text-logo-title { font-family: "Playfair Display", Georgia, serif; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.06em; text-align: center; }
+.text-logo-sub { font-family: "Allura", cursive; display: flex; align-items: center; gap: 0.6em; }
+.text-logo-sub .line { height: 1px; width: 2.2em; opacity: 0.7; }
+.text-logo.large .text-logo-title { font-size: 2.1rem; max-width: 8em; line-height: 1.05; }
+.text-logo.large .text-logo-sub { font-size: 1.7rem; margin-top: 0.3rem; }
+.text-logo.small { align-items: flex-start; }
+.text-logo.small .text-logo-title { font-size: 1.05rem; }
+.text-logo.small .text-logo-sub { font-size: 1.05rem; margin-top: 0.1rem; }
+.customer-head.light { padding: 2rem 1.25rem 2.75rem; border-bottom: 1px solid rgb(0 0 0 / 0.06); }
+.customer-head.light .badge { background: rgb(0 0 0 / 0.08); color: inherit; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
