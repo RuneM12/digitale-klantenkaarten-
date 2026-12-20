@@ -1,0 +1,50 @@
+# Automatische controle bij elke pull request:
+#  1. de webapp bouwt zonder fouten
+#  2. de database start lokaal en alle beveiligingstests slagen
+#  3. de logins werken via de echte API (rooktest)
+name: Controle
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  webapp:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_ANON_KEY: build-check
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Supabase lokaal starten
+        run: supabase start
+      - name: Beveiligingstests (afscherming tussen handelaars)
+        run: supabase test db
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rooktest logins
+        working-directory: apps/web
+        run: |
+          npm ci
+          eval "$(supabase status -o env | sed 's/^/export /')"
+          SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}" node scripts/smoke-logins.mjs

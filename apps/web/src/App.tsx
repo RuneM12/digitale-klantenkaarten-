@@ -1,0 +1,28 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "./lib/auth";
+import { LoginPage } from "./pages/LoginPage";
+import { SetPasswordPage } from "./pages/SetPasswordPage";
+import { MerchantHomePage } from "./pages/MerchantHomePage";
+import { AdminPage } from "./pages/AdminPage";
+import { StartPage } from "./pages/StartPage";
+import type { ReactNode } from "react";
+
+function RequireLogin({ children }: { children: ReactNode }) {
+  const { session, loading } = useAuth();
+  if (loading) return <p className="center muted">Laden…</p>;
+  if (!session) return <Navigate to="/login" replace />;
+  return <>{children}</>;
+}
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/wachtwoord" element={<SetPasswordPage />} />
+      <Route path="/" element={<RequireLogin><StartPage /></RequireLogin>} />
+      <Route path="/app" element={<RequireLogin><MerchantHomePage /></RequireLogin>} />
+      <Route path="/admin" element={<RequireLogin><AdminPage /></RequireLogin>} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
