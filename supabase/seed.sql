@@ -46,7 +46,7 @@ insert into public.merchants (
     'accent_color',     '#F7F1E6',   -- crème achtergrond klantenpagina
     'background_color', '#FFFFFF',
     'tagline',          'Zuurdesembrood, elke dag vers',
-    'logo_text',        jsonb_build_object('title', 'Rune The Baker', 'subtitle', 'zuurdesembrood'),
+    'logo_text',        jsonb_build_object('title', 'Rune The Baker', 'subtitle', 'zuurdesembrood', 'illustration', 'sourdough'),
     'products',         jsonb_build_array('Klassiek wit', 'Volkoren', 'Rogge', 'Noten en rozijnen', 'Spelt')
   ),
   true
