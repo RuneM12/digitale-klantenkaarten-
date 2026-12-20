@@ -173,17 +173,22 @@ await check("kassa ziet de aanvraag, keurt 3 broden goed en de gsm krijgt dat li
   const { data: queue } = await bakker.from("scan_requests").select("id").eq("status", "pending");
   assert.ok(queue.some((r) => r.id === requestId), "aanvraag niet in de wachtrij");
 
+  const statuses = [];
+  let approved = false;
   const received = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("geen live update binnen 15 seconden")), 15000);
+    const timer = setTimeout(() => reject(new Error(
+      `geen live update binnen 15 seconden (status: ${statuses.join(" > ")}; goedgekeurd: ${approved})`)), 15000);
     const channel = klant
       .channel("rooktest")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "scan_requests", filter: `id=eq.${requestId}` },
         (payload) => { clearTimeout(timer); klant.removeChannel(channel); resolve(payload.new); })
-      .subscribe(async (status) => {
+      .subscribe(async (status, err) => {
+        statuses.push(err ? `${status}(${err.message})` : status);
         if (status !== "SUBSCRIBED") return;
-        await new Promise((r) => setTimeout(r, 1000));
+        await new Promise((r) => setTimeout(r, 1500));
         const { error } = await bakker.rpc("approve_request", { p_request_id: requestId, p_count: 3 });
         if (error) reject(error);
+        approved = true;
       });
   });
   const row = await received;
