@@ -125,14 +125,15 @@ create policy "inwisselingen van eigen zaak lezen" on public.redemptions
   for select to authenticated
   using ((select private.can_access_merchant(merchant_id)));
 
--- Live updates aanzetten (bestaat enkel in Supabase, niet in een kale Postgres)
+-- Live updates aanzetten voor de wachtrij
 do $$
 begin
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.scan_requests;
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    create publication supabase_realtime;
   end if;
 end;
 $$;
+alter publication supabase_realtime add table public.scan_requests;
 
 -- ---------------------------------------------------------------------
 -- Kernregel: stempels bijschrijven.
