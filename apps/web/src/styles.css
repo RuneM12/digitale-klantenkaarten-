@@ -243,3 +243,14 @@ button.danger { background: #b91c1c; }
   .tile { padding: 0.75rem 0.9rem; }
   .tile-value { font-size: 1.5rem; }
 }
+
+/* ---------- Stap 4: Wallet-kaart, meldingen en berichten ---------- */
+.wallet-card { display: flex; flex-direction: column; gap: 0.75rem; }
+.wallet-button { display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; width: 100%;
+  min-height: 48px; background: #1f1f1f; color: #fff; border-radius: 24px; font-weight: 600; }
+.wallet-icon { font-size: 1.1rem; }
+.push-button { width: 100%; min-height: 48px; background: #fff; border: 2px solid; }
+.push-on { padding: 0.5rem 0; }
+.ios-tip { background: #f8fafc; border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.9rem; }
+.ios-tip ol { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+.sent-message { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.55rem 0.25rem; }

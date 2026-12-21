@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabase";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
 import { CustomerDetail } from "./CustomerDetail";
 import { daysUntilBirthday, type CustomerRow } from "./CustomersTab";
+import { MessagesCard } from "./MessagesCard";
 
 type VisitRow = { created_at: string; stamps: number; rewards_earned: number };
 type RedemptionRow = { created_at: string };
@@ -157,6 +158,8 @@ export function DashboardTab({ merchant, onOpenTab }: {
                   items={stats.away.map(({ c, name, days }) => ({ id: c.id, name, info: `${days} dagen` }))}
                   onOpen={setOpenId} />
       </div>
+
+      <MessagesCard merchant={merchant} />
 
       <p className="muted small">
         Tik op een naam om de klantfiche te openen. Alle klanten vindt u onder{" "}

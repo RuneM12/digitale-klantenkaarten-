@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import { customerClient as sb, errorText } from "../lib/supabase";
 import { StampGrid } from "../components/StampGrid";
 import { TextLogo, type LogoText } from "../components/TextLogo";
+import { WalletAndNotifications } from "../components/WalletAndNotifications";
 
 type Merchant = {
   id: string;
@@ -178,6 +179,8 @@ export function CustomerPage() {
                 {busy ? "Bezig…" : "Stempel aanvragen"}
               </button>
             )}
+
+            <WalletAndNotifications slug={slug} color={color} />
 
             {card.recent_visits.length > 0 && (
               <section className="card">
