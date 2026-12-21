@@ -91,7 +91,6 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
 
       {!isIOS && (
         <button className="wallet-button" onClick={addToGoogleWallet} disabled={walletBusy}>
-          <span className="wallet-icon" aria-hidden="true">▣</span>
           {walletBusy ? "Bezig…" : "Toevoegen aan Google Wallet"}
         </button>
       )}
@@ -116,7 +115,7 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
         <div className="ios-tip">
           <strong>Meldingen op uw iPhone?</strong>
           <ol>
-            <li>Tik onderaan op het deelicoon <span aria-hidden="true">⎋</span> (vierkant met pijl).</li>
+            <li>Tik onderaan op het deelicoon (het vierkantje met een pijl omhoog).</li>
             <li>Kies <strong>Zet op beginscherm</strong>.</li>
             <li>Open de stempelkaart via het nieuwe icoon en tik op <strong>Meldingen aanzetten</strong>.</li>
           </ol>

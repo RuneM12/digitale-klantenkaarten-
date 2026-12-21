@@ -76,7 +76,7 @@ export function MessagesCard({ merchant }: { merchant: MerchantInfo }) {
                       onChange={(e) => setBody(e.target.value)} />
           </label>
           <button type="submit" disabled={busy || !title.trim() || !body.trim() || total === 0}>
-            {busy ? "Bezig met versturen…" : total === 0 ? "Nog geen klanten bereikbaar" : `Verstuur naar ${total} ${total === 1 ? "klant" : "klanten"}`}
+            {busy ? "Bezig met versturen…" : total === 0 ? "Nog geen klanten bereikbaar" : "Bericht versturen"}
           </button>
         </form>
       )}
@@ -84,7 +84,7 @@ export function MessagesCard({ merchant }: { merchant: MerchantInfo }) {
 
       {sent.length > 0 && (
         <>
-          <h3 className="small">Laatst verstuurd</h3>
+          <h3 className="small sent-title">Laatst verstuurd</h3>
           <ul className="dash-list">
             {sent.map((m) => (
               <li key={m.id} className="sent-message">
