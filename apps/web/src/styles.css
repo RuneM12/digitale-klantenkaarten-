@@ -311,3 +311,5 @@ a.button.small { min-height: 34px; padding: 0.35rem 0.75rem; font-size: 0.9rem; 
 .beheer-login { min-height: 100vh; background: #1f2937; padding: 1px 1rem; }
 .beheer-login .card { border-top: 4px solid #f59e0b; }
 .beheer-kicker { margin: 0; color: #b45309; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.login-foot { margin: 1.25rem 0 0; text-align: center; font-size: 0.8rem; }
+.login-foot a { color: #9ca3af; }
