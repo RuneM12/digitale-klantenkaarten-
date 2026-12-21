@@ -17,7 +17,7 @@ export function StaffGate({ merchantId, managerOnly = false, children }: {
   if (managerOnly && !isManager) {
     return (
       <section className="card">
-        <h2>Enkel voor een beheerder</h2>
+        <h2>Enkel voor een verantwoordelijke</h2>
         <p className="muted">{session.name} is aangemeld als kassier. Wissel van medewerker om dit te bekijken.</p>
       </section>
     );
@@ -64,7 +64,7 @@ function PinScreen({ merchantId }: { merchantId: string }) {
                     aria-pressed={picked?.id === s.id}
                     onClick={() => { setPicked(s); setPin(""); setError(null); }}>
               {s.display_name}
-              {s.is_manager && <span className="muted small"> beheerder</span>}
+              {s.is_manager && <span className="muted small"> verantwoordelijke</span>}
             </button>
           ))}
         </div>

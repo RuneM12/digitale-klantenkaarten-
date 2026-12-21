@@ -49,7 +49,7 @@ export function StaffTab({ merchant }: { merchant: MerchantInfo }) {
           )}
         </div>
         {!staffMode && !hasManager && (
-          <p className="muted small">Maak eerst uzelf aan als beheerder met een pincode. Daarna kan u de optie aanzetten.</p>
+          <p className="muted small">Maak eerst uzelf aan als verantwoordelijke met een pincode. Daarna kan u de optie aanzetten.</p>
         )}
       </section>
 
@@ -73,7 +73,7 @@ export function StaffTab({ merchant }: { merchant: MerchantInfo }) {
                   <span className="customer-name">
                     <strong>{s.display_name}</strong>
                     <span className="muted small">
-                      {s.is_manager ? "beheerder" : "kassier"}{s.active ? "" : " · uitgeschakeld"}
+                      {s.is_manager ? "verantwoordelijke" : "kassier"}{s.active ? "" : " · uitgeschakeld"}
                       {session?.staffId === s.id ? " · nu aangemeld" : ""}
                     </span>
                   </span>
@@ -126,7 +126,7 @@ function StaffForm({ merchantId, member, onDone, onCancel }: {
       </label>
       <label className="row">
         <input type="checkbox" checked={manager} onChange={(e) => setManager(e.target.checked)} />
-        <span>Beheerder: mag het logboek zien en medewerkers beheren</span>
+        <span>Verantwoordelijke: mag het logboek zien en medewerkers beheren</span>
       </label>
       {member && (
         <label className="row">
