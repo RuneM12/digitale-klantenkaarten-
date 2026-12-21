@@ -15,7 +15,7 @@ export type MerchantInfo = {
   slug: string;
   name: string;
   is_demo: boolean;
-  branding: { primary_color?: string; tagline?: string };
+  branding: { primary_color?: string; tagline?: string; logo_url?: string };
   stamp_goal: number;
   staff_mode: boolean;
 };
@@ -65,7 +65,8 @@ function MerchantShell({ merchant }: { merchant: MerchantInfo }) {
   return (
     <div className="page">
       <header className="topbar" style={{ background: color }}>
-        <div>
+        <div className="topbar-brand">
+          {merchant.branding.logo_url && <img src={merchant.branding.logo_url} alt="" className="topbar-logo" />}
           <strong>{merchant.name}</strong>
           {merchant.is_demo && <span className="badge">demo</span>}
         </div>

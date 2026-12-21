@@ -256,3 +256,32 @@ button.danger { background: #b91c1c; }
 
 .wallet-card > * { margin: 0; }
 .sent-title { margin: 1.25rem 0 0.25rem; }
+
+/* Huisstijl */
+.customer-logo { max-width: 220px; max-height: 140px; object-fit: contain; display: block; margin: 0 auto; }
+.customer-tagline { margin: 0.5rem 0 0; font-weight: 600; }
+.topbar-brand { display: flex; align-items: center; gap: 0.5rem; }
+.topbar-logo { height: 32px; width: 32px; object-fit: contain; background: #fff; border-radius: 6px; padding: 2px; }
+.branding-editor h2 { margin: 0; }
+.branding-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 2rem; margin-top: 1rem; align-items: start; }
+@media (max-width: 800px) { .branding-grid { grid-template-columns: 1fr; } }
+.branding-editor fieldset { border: 1px solid #e5e7eb; border-radius: 10px; padding: 0.75rem 1rem 1rem; margin: 0; }
+.branding-editor legend { font-weight: 600; padding: 0 0.25rem; }
+.logo-thumb { height: 64px; width: 64px; object-fit: contain; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; }
+.color-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.color-field { display: flex; align-items: center; gap: 0.6rem; flex-direction: row; }
+.color-field input[type="color"] { width: 44px; height: 44px; padding: 2px; border-radius: 8px; flex: none; }
+.color-field > span { display: flex; flex-direction: column; }
+.branding-preview { display: flex; flex-direction: column; gap: 0.5rem; position: sticky; top: 1rem; }
+.preview-phone { border-radius: 18px; overflow: hidden; border: 1px solid #e5e7eb; padding-bottom: 1rem; }
+.preview-head { padding: 1rem; text-align: center; }
+.preview-head p { margin: 0.25rem 0 0; font-size: 0.85rem; }
+.preview-logo { max-width: 140px; max-height: 80px; object-fit: contain; }
+.preview-card { background: #fff; margin: -0.5rem 0.75rem 0.75rem; border-radius: 10px; padding: 0.75rem; position: relative; }
+.preview-card .stamps { gap: 0.35rem; margin: 0.5rem 0; }
+.preview-card .stamp { font-size: 0.7rem; }
+.preview-button { color: #fff; text-align: center; font-weight: 600; border-radius: 10px; padding: 0.6rem; margin: 0 0.75rem; }
+.preview-wallet { color: #fff; border-radius: 16px; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.preview-wallet .wallet-title { font-size: 1.2rem; font-weight: 600; }
+.wallet-logo { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #fff; }
+.wallet-logo.placeholder { display: inline-flex; align-items: center; justify-content: center; color: #334155; font-weight: 700; }

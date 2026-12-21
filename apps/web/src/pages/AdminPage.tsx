@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { signOut, useAuth } from "../lib/auth";
 import { MfaGate } from "../components/MfaGate";
+import { BrandingEditor } from "../components/BrandingEditor";
 
 type MerchantRow = {
   id: string;
@@ -53,6 +54,7 @@ function AdminDashboard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [editing, setEditing] = useState<MerchantRow | null>(null);
 
   const load = useCallback(async () => {
     const { data } = await supabase
@@ -105,17 +107,24 @@ function AdminDashboard() {
         </div>
       </header>
 
+      {editing && (
+        <div className="content">
+          <BrandingEditor key={editing.id} merchant={editing} onClose={() => setEditing(null)} />
+        </div>
+      )}
+
       <main className="content two-col">
         <section className="card">
           <h2>Handelaars ({merchants.length})</h2>
           <table>
-            <thead><tr><th>Naam</th><th>Link</th><th>Spaarsysteem</th></tr></thead>
+            <thead><tr><th>Naam</th><th>Link</th><th>Spaarsysteem</th><th></th></tr></thead>
             <tbody>
               {merchants.map((m) => (
                 <tr key={m.id}>
                   <td>{m.name} {m.is_demo && <span className="badge dark">demo</span>}</td>
                   <td><code>/s/{m.slug}</code></td>
                   <td>{MODE_LABEL[m.loyalty_mode]}</td>
+                  <td><button className="secondary small" onClick={() => setEditing(m)}>Huisstijl</button></td>
                 </tr>
               ))}
             </tbody>
