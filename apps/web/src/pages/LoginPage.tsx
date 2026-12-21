@@ -3,15 +3,19 @@ import { Navigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 
-export function LoginPage() {
+type Props = { variant?: "zaak" | "beheer" };
+
+// Twee aparte ingangen: /login voor zaakvoerders, /beheer voor de beheerder van het platform.
+export function LoginPage({ variant = "zaak" }: Props) {
   const { session } = useAuth();
+  const beheer = variant === "beheer";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  if (session) return <Navigate to="/" replace />;
+  if (session) return <Navigate to={beheer ? "/admin" : "/"} replace />;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -35,10 +39,7 @@ export function LoginPage() {
     setInfo("Als dit adres bij ons bekend is, ontvangt u zo een e-mail om een nieuw wachtwoord te kiezen.");
   }
 
-  return (
-    <main className="card narrow">
-      <h1>Aanmelden</h1>
-      <p className="muted">Voor handelaars en beheer.</p>
+  const form = (
       <form onSubmit={onSubmit} className="stack">
         <label>
           E-mailadres
@@ -55,6 +56,30 @@ export function LoginPage() {
         <button type="submit" disabled={busy}>{busy ? "Bezig…" : "Aanmelden"}</button>
         <button type="button" className="link" onClick={onForgot}>Wachtwoord vergeten?</button>
       </form>
+  );
+
+  if (beheer) {
+    return (
+      <div className="beheer-login">
+        <main className="card narrow">
+          <p className="beheer-kicker">Beheer</p>
+          <h1>Platformbeheer</h1>
+          <p className="muted">
+            Enkel voor de beheerder van de software. Na uw wachtwoord vraagt de app de 6-cijferige code uit uw
+            authenticator-app.
+          </p>
+          {form}
+          <p className="muted small">Bent u zaakvoerder? <a href="/login">Meld u hier aan</a>.</p>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <main className="card narrow">
+      <h1>Aanmelden</h1>
+      <p className="muted">Voor zaakvoerders: kassa, klanten en overzicht van uw zaak.</p>
+      {form}
     </main>
   );
 }

@@ -8,10 +8,10 @@ import { StartPage } from "./pages/StartPage";
 import { CustomerPage } from "./pages/CustomerPage";
 import type { ReactNode } from "react";
 
-function RequireLogin({ children }: { children: ReactNode }) {
+function RequireLogin({ children, loginPath = "/login" }: { children: ReactNode; loginPath?: string }) {
   const { session, loading } = useAuth();
   if (loading) return <p className="center muted">Laden…</p>;
-  if (!session) return <Navigate to="/login" replace />;
+  if (!session) return <Navigate to={loginPath} replace />;
   return <>{children}</>;
 }
 
@@ -23,7 +23,8 @@ export function App() {
       <Route path="/wachtwoord" element={<SetPasswordPage />} />
       <Route path="/" element={<RequireLogin><StartPage /></RequireLogin>} />
       <Route path="/app" element={<RequireLogin><MerchantHomePage /></RequireLogin>} />
-      <Route path="/admin" element={<RequireLogin><AdminPage /></RequireLogin>} />
+      <Route path="/beheer" element={<LoginPage variant="beheer" />} />
+      <Route path="/admin" element={<RequireLogin loginPath="/beheer"><AdminPage /></RequireLogin>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
