@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(10);
+select plan(11);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000005a1', 'eigenaar-a5@test.local'),
@@ -59,6 +59,13 @@ select is((select branding ->> 'wallet_logo_url' from public.merchants where id 
   'https://x.test/w.png', 'apart Wallet-logo blijft behouden');
 select is((select title from public.rewards where merchant_id = '50000000-0000-0000-0000-00000000000a'),
   'Gratis knipbeurt + koffie', 'naam van de beloning aangepast');
+
+-- Nieuwe zaak zonder beloning: het scherm maakt er een aan
+select pg_temp.login_als('00000000-0000-0000-0000-0000000005ad', 'aal2');
+insert into public.merchants (id, slug, name) values ('50000000-0000-0000-0000-00000000000b', 'test5-nieuw', 'Nieuwe zaak 5');
+select public.admin_set_branding('50000000-0000-0000-0000-00000000000b', '{}', 'Gratis koffie');
+select is((select title || '@' || threshold from public.rewards where merchant_id = '50000000-0000-0000-0000-00000000000b'),
+  'Gratis koffie@10', 'beloning aangemaakt voor een nieuwe zaak');
 
 select * from finish();
 rollback;
