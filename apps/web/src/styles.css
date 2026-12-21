@@ -306,3 +306,8 @@ button.danger { background: #b91c1c; }
 .link-box input { width: 100%; font-family: ui-monospace, monospace; font-size: 0.8rem; }
 .narrow-left { max-width: 560px; }
 a.button.small { min-height: 34px; padding: 0.35rem 0.75rem; font-size: 0.9rem; }
+
+/* Aparte ingang voor het platformbeheer */
+.beheer-login { min-height: 100vh; background: #1f2937; padding: 1px 1rem; }
+.beheer-login .card { border-top: 4px solid #f59e0b; }
+.beheer-kicker { margin: 0; color: #b45309; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }

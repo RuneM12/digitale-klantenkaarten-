@@ -52,7 +52,7 @@ export function MerchantHomePage() {
         .maybeSingle();
       if (error || !data) {
         return setError(zaak
-          ? "Geen toegang tot deze zaak. Open ze vanuit het beheer, na uw tweestapscode."
+          ? "Geen toegang tot deze zaak."
           : "Geen zaak gevonden voor deze login.");
       }
       setViaAdmin(!own.some((m) => m.id === data.id));
@@ -64,7 +64,7 @@ export function MerchantHomePage() {
     return (
       <main className="card narrow">
         <p className="error">{error}</p>
-        <a href="/admin">Naar beheer</a>
+        <button className="secondary" onClick={() => signOut()}>Afmelden</button>
       </main>
     );
   }
