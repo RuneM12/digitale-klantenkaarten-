@@ -3,16 +3,17 @@ import { Navigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { signOut } from "../lib/auth";
 
-// Na het inloggen: beheerder naar /admin, handelaar naar /app.
+// Na het inloggen: wie een zaak heeft gaat meteen naar /app (ook als hij platformbeheerder is;
+// het beheer blijft bereikbaar via /admin). Enkel een beheerder zonder zaak gaat naar /admin.
 export function StartPage() {
   const [target, setTarget] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
-      const { data: admin } = await supabase.rpc("am_i_platform_admin");
-      if (admin?.is_admin) return setTarget("/admin");
       const { data: merchants } = await supabase.rpc("my_merchants");
-      setTarget(merchants && merchants.length > 0 ? "/app" : "geen-zaak");
+      if (merchants && merchants.length > 0) return setTarget("/app");
+      const { data: admin } = await supabase.rpc("am_i_platform_admin");
+      setTarget(admin?.is_admin ? "/admin" : "geen-zaak");
     })();
   }, []);
 
