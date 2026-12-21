@@ -285,3 +285,24 @@ button.danger { background: #b91c1c; }
 .preview-wallet .wallet-title { font-size: 1.2rem; font-weight: 600; }
 .wallet-logo { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #fff; }
 .wallet-logo.placeholder { display: inline-flex; align-items: center; justify-content: center; color: #334155; font-weight: 700; }
+
+/* Beheerder bekijkt een zaak */
+.admin-banner { background: #1f2937; color: #f9fafb; padding: 0.45rem 1rem; font-size: 0.9rem; text-align: center; }
+.admin-banner a { color: #fde68a; margin-left: 0.5rem; }
+
+/* Beheeroverzicht */
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.kpi { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 0.8rem 1rem; }
+.kpi .kpi-value { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .kpi-label { color: #6b7280; font-size: 0.85rem; }
+.overview-table td.num, .overview-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.overview-table td { vertical-align: top; }
+.overview-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.status-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; margin-right: 0.35rem; }
+.status-dot.ok { background: #16a34a; }
+.status-dot.wait { background: #f59e0b; }
+.status-dot.off { background: #9ca3af; }
+.link-box { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 0.8rem 1rem; margin-top: 0.75rem; }
+.link-box input { width: 100%; font-family: ui-monospace, monospace; font-size: 0.8rem; }
+.narrow-left { max-width: 560px; }
+a.button.small { min-height: 34px; padding: 0.35rem 0.75rem; font-size: 0.9rem; }

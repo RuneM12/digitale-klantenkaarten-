@@ -33,23 +33,50 @@ const TABS: { id: Tab; label: string; managerOnly?: boolean }[] = [
 // De handelaarsapp. Staat normaal open op de kassacomputer.
 export function MerchantHomePage() {
   const [merchant, setMerchant] = useState<MerchantInfo | null>(null);
+  const [viaAdmin, setViaAdmin] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
-      const { data, error } = await supabase.rpc("my_merchants");
-      if (error || !data?.length) return setError("Geen zaak gevonden voor deze login.");
-      const base = data[0];
-      const { data: extra } = await supabase.from("merchants").select("stamp_goal, staff_mode").eq("id", base.id).single();
-      setMerchant({ ...base, stamp_goal: extra?.stamp_goal ?? 10, staff_mode: extra?.staff_mode ?? false } as MerchantInfo);
+      // /app?zaak=<link>: de platformbeheerder opent een zaak vanuit /admin
+      const zaak = new URLSearchParams(window.location.search).get("zaak");
+      const { data: mine } = await supabase.rpc("my_merchants");
+      const own = (mine ?? []) as { id: string; slug: string }[];
+      const slug = zaak ?? own[0]?.slug;
+      if (!slug) return setError("Geen zaak gevonden voor deze login.");
+
+      const { data, error } = await supabase
+        .from("merchants")
+        .select("id, slug, name, is_demo, branding, stamp_goal, staff_mode")
+        .eq("slug", slug)
+        .maybeSingle();
+      if (error || !data) {
+        return setError(zaak
+          ? "Geen toegang tot deze zaak. Open ze vanuit het beheer, na uw tweestapscode."
+          : "Geen zaak gevonden voor deze login.");
+      }
+      setViaAdmin(!own.some((m) => m.id === data.id));
+      setMerchant({ ...data, branding: data.branding ?? {} } as MerchantInfo);
     })();
   }, []);
 
-  if (error) return <main className="card narrow"><p className="error">{error}</p></main>;
+  if (error) {
+    return (
+      <main className="card narrow">
+        <p className="error">{error}</p>
+        <a href="/admin">Naar beheer</a>
+      </main>
+    );
+  }
   if (!merchant) return <p className="center muted">Laden…</p>;
 
   return (
     <StaffProvider merchantId={merchant.id} initialMode={merchant.staff_mode}>
+      {viaAdmin && (
+        <div className="admin-banner" role="status">
+          U bekijkt <strong>{merchant.name}</strong> als beheerder. <a href="/admin">← Terug naar beheer</a>
+        </div>
+      )}
       <MerchantShell merchant={merchant} />
     </StaffProvider>
   );

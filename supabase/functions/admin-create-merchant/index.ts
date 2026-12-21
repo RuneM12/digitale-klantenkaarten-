@@ -93,5 +93,8 @@ Deno.serve(async (req) => {
     return json({ error: "Koppelen van de eigenaar mislukt" }, 500);
   }
 
+  // 5. Standaardbeloning bij een volle kaart (naam aan te passen in het Huisstijl-scherm)
+  await admin.from("rewards").insert({ merchant_id: merchant.id, kind: "stamps", threshold: 10, title: "Uw beloning" });
+
   return json({ merchant, owner_email: ownerEmail }, 201);
 });

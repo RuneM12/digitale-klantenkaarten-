@@ -55,6 +55,8 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 
 **Huisstijl per zaak**: in het beheerscherm (/admin) heeft elke zaak een knop **Huisstijl**. Daar laad je het logo op (PNG/JPG/WebP, max. 2 MB, opslag `logos` in Supabase), kies je vier kleuren, een slogan, een tekstlogo (als er geen afbeelding is) en de naam van de beloning, met een voorbeeld van de klantenpagina en de Wallet-kaart. Bewaren werkt ook meteen de Google Wallet-kaartsoort bij. Enkel voor de platformbeheerder met tweestapsverificatie.
 
+**Beheeroverzicht**: /admin toont per zaak het gebruik (klanten, nieuwe klanten, bezoeken, stempels en beloningen van de laatste 30 dagen, Wallet-kaarten, laatste activiteit) en of de eigenaar al ingelogd is. Per zaak: **Openen** (de beheerder werkt in kassa, klanten en overzicht van die zaak via `/app?zaak=<link>`), **Huisstijl**, **Inloglink** (eenmalige link, 1 uur geldig, edge function `admin-login-link`, die de beheerder zelf doorstuurt) en **Klantenlink**. Alles enkel voor de platformbeheerder met tweestapsverificatie (RPC `admin_overview`).
+
 Volgende stap: Apple Wallet (wacht op de activatie van het Apple-ontwikkelaarsaccount).
 
 ## Lokaal uitproberen
