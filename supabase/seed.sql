@@ -47,6 +47,7 @@ insert into public.merchants (
     'background_color', '#FFFFFF',
     'tagline',          'Zuurdesembrood, elke dag vers',
     'logo_text',        jsonb_build_object('title', 'Rune The Baker', 'subtitle', 'zuurdesembrood', 'illustration', 'sourdough'),
+    'wallet_logo_url',  'https://digitale-klantenkaarten.pages.dev/wallet/rune-the-baker-logo.png',
     'products',         jsonb_build_array('Klassiek wit', 'Volkoren', 'Rogge', 'Noten en rozijnen', 'Spelt')
   ),
   true

@@ -20,6 +20,7 @@ type Merchant = {
     background_color?: string;
     tagline?: string;
     logo_text?: LogoText;
+    logo_url?: string;
   };
 };
 type Card = {
@@ -127,7 +128,14 @@ export function CustomerPage() {
 
   return (
     <div className="customer" style={{ background: accent }}>
-      {logo ? (
+      {merchant.branding.logo_url ? (
+        <header className="customer-head light" style={{ background: merchant.branding.background_color ?? "#fff" }}>
+          <h1 className="visually-hidden">{merchant.name}</h1>
+          <img src={merchant.branding.logo_url} alt={`Logo ${merchant.name}`} className="customer-logo" />
+          {merchant.branding.tagline && <p className="customer-tagline" style={{ color }}>{merchant.branding.tagline}</p>}
+          {merchant.is_demo && <span className="badge">demo</span>}
+        </header>
+      ) : logo ? (
         <header className="customer-head light" style={{ background: merchant.branding.background_color ?? "#fff" }}>
           <h1 className="visually-hidden">{merchant.name}</h1>
           <TextLogo logo={logo} color={color} accent={merchant.branding.highlight_color} />

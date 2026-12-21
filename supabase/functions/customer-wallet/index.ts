@@ -1,6 +1,7 @@
 // Serverfunctie voor de klantenpagina:
 //  - "push-key": het publieke deel van de sleutel voor webmeldingen
 //  - "google-save-link": de link "Toevoegen aan Google Wallet" voor de klant op deze gsm
+//  - "admin-sync-class": na een wijziging van de huisstijl de Google-kaartsoort bijwerken (enkel beheerder)
 import { corsHeaders, json } from "../_shared/cors.ts";
 import { asAdmin, asCaller, loadCustomer, loadMerchant } from "../_shared/admin.ts";
 import { APP_URL, ensureClass, objectId, saveUrl } from "../_shared/google-wallet.ts";
@@ -13,7 +14,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Enkel POST" }, 405);
 
-  let body: { action?: string; slug?: string };
+  let body: { action?: string; slug?: string; merchant_id?: string };
   try { body = await req.json(); } catch { return json({ error: "Ongeldige aanvraag" }, 400); }
   const admin = asAdmin();
 
@@ -41,6 +42,14 @@ Deno.serve(async (req) => {
       }, { onConflict: "customer_id", ignoreDuplicates: true });
 
       return json({ url: await saveUrl(merchant, customer, ORIGIN_RE.test(origin) ? origin : APP_URL) });
+    }
+
+    if (body.action === "admin-sync-class") {
+      const { data: who } = await asCaller(req).rpc("am_i_platform_admin");
+      if (!who?.is_admin || !who?.mfa_ok) return json({ error: "Enkel voor de platformbeheerder" }, 403);
+      const merchant = await loadMerchant(admin, body.merchant_id ?? "");
+      await ensureClass(merchant, APP_URL);
+      return json({ ok: true });
     }
 
     return json({ error: "Onbekende actie" }, 400);

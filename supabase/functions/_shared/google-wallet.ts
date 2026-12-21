@@ -14,7 +14,7 @@ export type Merchant = {
   name: string;
   stamp_goal: number;
   near_reward_threshold: number;
-  branding: { primary_color?: string; tagline?: string; wallet_logo_url?: string };
+  branding: { primary_color?: string; tagline?: string; wallet_logo_url?: string; logo_url?: string };
 };
 export type Customer = { id: string; first_name: string; stamp_balance: number; reward_credits: number };
 
@@ -77,8 +77,9 @@ export async function walletApi(method: string, path: string, body?: unknown): P
 export const classId = (m: Merchant) => `${ISSUER_ID}.zaak-${m.slug}`;
 export const objectId = (c: Customer) => `${ISSUER_ID}.klant-${c.id}`;
 
+// Volgorde: apart Wallet-logo, dan het opgeladen logo (Huisstijl-scherm), anders een algemeen icoon.
 function logoUrl(m: Merchant, assetBase: string): string {
-  return m.branding.wallet_logo_url ?? `${assetBase}/wallet/${m.slug}-logo.png`;
+  return m.branding.wallet_logo_url ?? m.branding.logo_url ?? `${assetBase}/icon-512.png`;
 }
 
 export function loyaltyClass(m: Merchant, assetBase: string) {
