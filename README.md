@@ -44,7 +44,16 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 
 **Overzicht voor de zaakvoerder**: tabblad Overzicht met bezoeken vandaag en deze week, aantal klanten, nieuwe klanten, beloningen, een grafiek van de bezoeken per week, en lijstjes met wie binnenkort jarig is, wie bijna een beloning heeft en wie al een maand niet meer kwam. Een melding toont wanneer er klanten aan de kassa wachten. Enkel voor de eigenaar of een beheerder.
 
-Volgende stap: de Wallet-kaart (stap 4).
+**Stap 4 (Wallet-kaart en meldingen)**, deel 1 is klaar:
+
+- Google Wallet: de klant tikt op "Toevoegen aan Google Wallet" en krijgt de stempelkaart van de zaak in zijn Wallet. Na elke stempel past de kaart zich vanzelf aan (database-trigger `customers_wallet_sync` → serverfunctie `wallet-sync`).
+- Webmeldingen: "Meldingen aanzetten" op de klantenpagina. Op een iPhone eerst "Zet op beginscherm" (iOS 16.4 of nieuwer). Het sleutelpaar maakt de serverfunctie zelf aan; het staat in de tabel `push_vapid` en komt nooit in de code.
+- Automatische meldingen: "bijna aan uw beloning" (zodra de klant de drempel haalt) en "gefeliciteerd" (bij een volle kaart). Elke melding vertrekt maar één keer.
+- Bericht naar alle klanten vanuit het Overzicht (eigenaar of beheerder), max. 1 per dag. Gaat via de Wallet-kaart en via webmeldingen.
+- Nodig in Supabase: edge secret `GOOGLE_WALLET_SA_JSON` (sleutel van het Google-serviceaccount) en de rijen `functions_url` en `anon_key` in `private.app_config`.
+- De Google-kaart staat in testmodus tot de publicatierechten aangevraagd zijn in de Pay & Wallet-console.
+
+Volgende stap: Apple Wallet (wacht op de activatie van het Apple-ontwikkelaarsaccount).
 
 ## Lokaal uitproberen
 
