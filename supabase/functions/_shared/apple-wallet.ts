@@ -10,6 +10,7 @@ import forge from "npm:node-forge@1.3.1";
 import { zipSync } from "npm:fflate@0.8.2";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { APP_URL, type Customer, type Merchant } from "./google-wallet.ts";
+import { quoteOfTheDay } from "./quotes.ts";
 
 export type AppleConfig = {
   team_id: string | null;
@@ -158,6 +159,8 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
     back.push({ key: "reviews", label: "REVIEW", value: m.branding.review_url,
       attributedValue: `<a href="${m.branding.review_url}">Laat een review achter</a>` });
   }
+  // Bewust zonder changeMessage: de kaart verandert elke dag, maar stil.
+  if (m.branding.daily_quote) back.push({ key: "quote", label: "QUOTE VAN DE DAG", value: quoteOfTheDay() });
   back.push({
     key: "bericht",
     label: "Laatste bericht",

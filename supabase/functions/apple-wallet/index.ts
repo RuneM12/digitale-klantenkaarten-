@@ -21,6 +21,7 @@ import {
   type ApplePass, buildPass, checkApnsKey, checkCert, downloadSig, isReady, loadConfig, makeCsr,
   publicStatus, randomToken, UserError,
 } from "../_shared/apple-wallet.ts";
+import { belgianDate } from "../_shared/quotes.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -158,9 +159,11 @@ Deno.serve(async (req) => {
       const customer = await loadCustomer(admin, info.customer_id);
       let pass = await passFor(admin, customer.id);
       if (!pass) {
+        const merchant = await loadMerchant(admin, info.merchant_id);
         await admin.from("wallet_passes").insert({
           customer_id: customer.id, merchant_id: info.merchant_id, platform: "apple", object_id: customer.id,
           auth_token: randomToken(), last_balance: customer.stamp_balance, last_credits: customer.reward_credits,
+          quote_date: merchant.branding.daily_quote ? belgianDate() : null,
         });
         await admin.from("customer_notify_state").upsert({
           customer_id: customer.id, last_balance: customer.stamp_balance, last_credits: customer.reward_credits,

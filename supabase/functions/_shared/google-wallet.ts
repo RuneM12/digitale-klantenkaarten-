@@ -2,6 +2,8 @@
 // De sleutel staat als geheim GOOGLE_WALLET_SA_JSON in Supabase (nooit in de code).
 // Zie https://developers.google.com/wallet/retail/loyalty-cards
 
+import { quoteOfTheDay } from "./quotes.ts";
+
 export const ISSUER_ID = Deno.env.get("GOOGLE_WALLET_ISSUER_ID") ?? "3388000000023259651";
 export const APP_URL = Deno.env.get("APP_URL") ?? "https://digitale-klantenkaarten.pages.dev";
 const API = "https://walletobjects.googleapis.com/walletobjects/v1";
@@ -17,7 +19,7 @@ export type Merchant = {
   branding: {
     primary_color?: string; accent_color?: string; highlight_color?: string;
     tagline?: string; wallet_logo_url?: string; logo_url?: string;
-    website_url?: string; review_url?: string;
+    website_url?: string; review_url?: string; daily_quote?: boolean;
   };
 };
 export type Customer = { id: string; first_name: string; stamp_balance: number; reward_credits: number };
@@ -120,7 +122,7 @@ export function cardState(m: Merchant, c: Customer) {
       body: c.reward_credits > 0
         ? "Toon deze kaart aan de kassa om uw beloning in te wisselen."
         : `Nog ${toGo} ${toGo === 1 ? "stempel" : "stempels"} tot uw beloning.`,
-    }],
+    }, ...(m.branding.daily_quote ? [{ id: "quote", header: "Quote van de dag", body: quoteOfTheDay() }] : [])],
     linksModuleData: cardLinks(m),
   };
 }
