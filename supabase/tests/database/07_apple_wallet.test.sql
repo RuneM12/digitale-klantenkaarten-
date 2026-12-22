@@ -6,7 +6,7 @@ set search_path = public, extensions;
 select plan(5);
 
 insert into public.apple_wallet_config (team_id, pass_type_id, private_key_pem, cert_pem)
-values ('AB12CD34EF', 'pass.be.homebyfive.klantenkaart', 'geheim', 'cert');
+values ('AB12CD34EF', 'pass.be.runemoriau.klantenkaart', 'geheim', 'cert');
 
 set local role anon;
 select throws_ok('select * from public.apple_wallet_config', '42501', null, 'anon kan de Apple-sleutels niet lezen');

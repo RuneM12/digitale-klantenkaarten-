@@ -15,7 +15,7 @@ type Status = {
   ready: boolean;
 };
 
-const DEFAULT_PASS_TYPE = "pass.be.homebyfive.klantenkaart";
+const DEFAULT_PASS_TYPE = "pass.be.runemoriau.klantenkaart";
 
 async function call(body: Record<string, string>) {
   const { data, error } = await supabase.functions.invoke("apple-wallet", { body });
