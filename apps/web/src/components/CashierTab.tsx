@@ -6,6 +6,7 @@ import type { MerchantInfo } from "../pages/MerchantHomePage";
 type QueueItem = {
   id: string;
   created_at: string;
+  number: number | null;
   customer: { id: string; first_name: string; last_name: string | null; stamp_balance: number; reward_credits: number };
 };
 type FoundCustomer = QueueItem["customer"] & { email: string | null };
@@ -47,7 +48,7 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
     const since = new Date(Date.now() - EXPIRY_MS).toISOString();
     const { data } = await supabase
       .from("scan_requests")
-      .select("id, created_at, customer:customers(id, first_name, last_name, stamp_balance, reward_credits)")
+      .select("id, created_at, number, customer:customers(id, first_name, last_name, stamp_balance, reward_credits)")
       .eq("merchant_id", merchant.id)
       .eq("status", "pending")
       .gt("created_at", since)
@@ -147,7 +148,10 @@ function QueueRow({ item, onApprove, onReject, onRedeem }: {
   const c = item.customer;
   return (
     <li className="queue-item">
-      <div>
+      {item.number != null && (
+        <div className="queue-number" aria-label={`Nummer ${item.number}`}>{item.number}</div>
+      )}
+      <div className="queue-who">
         <strong>{c.first_name} {c.last_name ?? ""}</strong>
         <div className="muted small">
           {c.stamp_balance} stempels · aangevraagd om{" "}

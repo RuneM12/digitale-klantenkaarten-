@@ -30,6 +30,7 @@ type Card = {
   reward_credits: number;
   near_reward: boolean;
   pending_request_id: string | null;
+  pending_number: number | null;
   recent_visits: { date: string; stamps: number; rewards_earned: number }[];
 };
 type Notice = { kind: "success" | "info" | "error"; text: string } | null;
@@ -178,6 +179,15 @@ export function CustomerPage() {
 
             {card.pending_request_id ? (
               <section className="card center-text">
+                {card.pending_number != null && (
+                  <>
+                    <p className="muted small">Uw nummer</p>
+                    <div className="request-number" style={{ color }} aria-label={`Uw nummer is ${card.pending_number}`}>
+                      {card.pending_number}
+                    </div>
+                    <p>Noem of toon dit nummer aan de kassa.</p>
+                  </>
+                )}
                 <div className="pulse" style={{ background: color }} />
                 <p><strong>Wacht op bevestiging aan de kassa…</strong></p>
                 <p className="muted small">Laat deze pagina open staan.</p>
