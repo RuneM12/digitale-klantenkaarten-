@@ -11,6 +11,8 @@ export type Branding = {
   accent_color?: string;
   highlight_color?: string;
   tagline?: string;
+  website_url?: string;
+  review_url?: string;
   logo_url?: string;
   logo_text?: LogoText;
 };
@@ -148,6 +150,16 @@ export function BrandingEditor({ merchant, onClose }: Props) {
             Slogan <span className="muted small">(optioneel)</span>
             <input maxLength={60} value={b.tagline ?? ""} placeholder="bv. Ambachtelijk sinds 1990"
                    onChange={(e) => set("tagline", e.target.value)} />
+          </label>
+          <label>
+            Website <span className="muted small">(optioneel, op de Wallet-kaart)</span>
+            <input type="url" maxLength={300} value={b.website_url ?? ""} placeholder="https://www.uwzaak.be"
+                   onChange={(e) => set("website_url", e.target.value)} />
+          </label>
+          <label>
+            Link naar reviews <span className="muted small">(optioneel, bv. uw Google-reviews)</span>
+            <input type="url" maxLength={300} value={b.review_url ?? ""} placeholder="https://g.page/r/..."
+                   onChange={(e) => set("review_url", e.target.value)} />
           </label>
           <label>
             Beloning bij een volle kaart

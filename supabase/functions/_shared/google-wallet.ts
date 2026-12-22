@@ -14,7 +14,11 @@ export type Merchant = {
   name: string;
   stamp_goal: number;
   near_reward_threshold: number;
-  branding: { primary_color?: string; tagline?: string; wallet_logo_url?: string; logo_url?: string };
+  branding: {
+    primary_color?: string; accent_color?: string; highlight_color?: string;
+    tagline?: string; wallet_logo_url?: string; logo_url?: string;
+    website_url?: string; review_url?: string;
+  };
 };
 export type Customer = { id: string; first_name: string; stamp_balance: number; reward_credits: number };
 
@@ -117,7 +121,16 @@ export function cardState(m: Merchant, c: Customer) {
         ? "Toon deze kaart aan de kassa om uw beloning in te wisselen."
         : `Nog ${toGo} ${toGo === 1 ? "stempel" : "stempels"} tot uw beloning.`,
     }],
+    linksModuleData: cardLinks(m),
   };
+}
+
+/** Links op de kaart: online kaart, en (indien ingesteld) website en reviews van de zaak. */
+export function cardLinks(m: Merchant) {
+  const uris = [{ id: "kaart", uri: `${APP_URL}/s/${m.slug}`, description: "Mijn stempelkaart online" }];
+  if (m.branding.website_url) uris.push({ id: "website", uri: m.branding.website_url, description: "Bezoek onze website" });
+  if (m.branding.review_url) uris.push({ id: "reviews", uri: m.branding.review_url, description: "Laat een review achter" });
+  return { uris };
 }
 
 export function loyaltyObject(m: Merchant, c: Customer) {
@@ -128,9 +141,6 @@ export function loyaltyObject(m: Merchant, c: Customer) {
     accountId: c.id.slice(0, 8).toUpperCase(),
     accountName: c.first_name,
     ...cardState(m, c),
-    linksModuleData: {
-      uris: [{ id: "kaart", uri: `${APP_URL}/s/${m.slug}`, description: "Mijn stempelkaart online" }],
-    },
   };
 }
 
