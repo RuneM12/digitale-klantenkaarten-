@@ -8,7 +8,6 @@
 // Documentatie: https://developer.apple.com/documentation/walletpasses
 import forge from "npm:node-forge@1.3.1";
 import { zipSync } from "npm:fflate@0.8.2";
-import { Image } from "npm:imagescript@1.3.0";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { APP_URL, type Customer, type Merchant } from "./google-wallet.ts";
 
@@ -195,6 +194,20 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
   };
 }
 
+// Beeldbewerking: de Deno-versie van ImageScript (de npm-versie werkt niet op Supabase).
+// Pas laden wanneer een kaart gemaakt wordt, zodat de rest van de functie altijd werkt.
+type Image = {
+  width: number; height: number;
+  clone(): Image; resize(w: number, h: number): Image; composite(i: Image, x: number, y: number): Image;
+  encode(): Promise<Uint8Array>;
+};
+type ImageClass = { new (w: number, h: number): Image; decode(b: Uint8Array): Promise<unknown> };
+let ImageLib: ImageClass | null = null;
+async function imageLib(): Promise<ImageClass> {
+  if (!ImageLib) ImageLib = (await import("https://deno.land/x/imagescript@1.3.0/mod.ts")).Image as ImageClass;
+  return ImageLib;
+}
+
 // Afbeeldingen per zaak even onthouden (een functie blijft enkele minuten warm).
 const imageCache = new Map<string, { at: number; files: Record<string, Uint8Array>; hasLogo: boolean }>();
 
@@ -202,8 +215,9 @@ async function fetchImage(url: string): Promise<Image | null> {
   try {
     const res = await fetch(url);
     if (!res.ok) return null;
-    const img = await Image.decode(new Uint8Array(await res.arrayBuffer()));
-    return img instanceof Image ? img : null;
+    const Img = await imageLib();
+    const img = await Img.decode(new Uint8Array(await res.arrayBuffer()));
+    return img instanceof Img ? img as Image : null;
   } catch {
     return null;
   }
@@ -216,7 +230,8 @@ async function fit(img: Image, w: number, h: number, pad = false): Promise<Uint8
   const nh = Math.max(1, Math.round(img.height * scale));
   const resized = img.clone().resize(nw, nh);
   if (!pad) return await resized.encode();
-  const canvas = new Image(w, h);
+  const Img = await imageLib();
+  const canvas = new Img(w, h);
   canvas.composite(resized, Math.round((w - nw) / 2), Math.round((h - nh) / 2));
   return await canvas.encode();
 }
