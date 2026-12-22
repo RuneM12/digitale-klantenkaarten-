@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase";
 import { signOut, useAuth } from "../lib/auth";
 import { MfaGate } from "../components/MfaGate";
 import { BrandingEditor } from "../components/BrandingEditor";
+import { AppleWalletSetup } from "../components/AppleWalletSetup";
 
 type MerchantRow = {
   id: string;
@@ -313,6 +314,8 @@ function AdminDashboard() {
             . Lukt dat niet (uitnodiging verlopen, wachtwoord kwijt), stuur dan een inloglink.
           </p>
         </section>
+
+        <AppleWalletSetup />
 
         <section className="card narrow-left">
           <h2>Nieuwe zaak toevoegen</h2>

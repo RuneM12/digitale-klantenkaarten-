@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { customerClient as sb, errorText } from "../lib/supabase";
 
-// Op de klantenpagina: de kaart in Google Wallet zetten en webmeldingen aanzetten.
+// Op de klantenpagina: de kaart in Google of Apple Wallet zetten en webmeldingen aanzetten.
 // Beide zijn een keuze van de klant (toestemming per kanaal).
 
 const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
@@ -25,6 +25,12 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
   const [walletBusy, setWalletBusy] = useState(false);
   const [push, setPush] = useState<PushState>("unknown");
   const [error, setError] = useState<string | null>(null);
+  const [appleReady, setAppleReady] = useState(false);
+
+  useEffect(() => {
+    if (!isIOS) return;
+    sb.rpc("apple_wallet_ready").then(({ data }) => setAppleReady(data === true));
+  }, []);
 
   useEffect(() => {
     if (!pushSupported) return;
@@ -39,6 +45,15 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
     setError(null);
     setWalletBusy(true);
     const { data, error } = await sb.functions.invoke("customer-wallet", { body: { action: "google-save-link", slug } });
+    setWalletBusy(false);
+    if (error || !data?.url) return setError("De Wallet-kaart kon niet aangemaakt worden. Probeer het later opnieuw.");
+    window.location.href = data.url;
+  }
+
+  async function addToAppleWallet() {
+    setError(null);
+    setWalletBusy(true);
+    const { data, error } = await sb.functions.invoke("apple-wallet", { body: { action: "pass-link", slug } });
     setWalletBusy(false);
     if (error || !data?.url) return setError("De Wallet-kaart kon niet aangemaakt worden. Probeer het later opnieuw.");
     window.location.href = data.url;
@@ -94,6 +109,11 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
           {walletBusy ? "Bezig…" : "Toevoegen aan Google Wallet"}
         </button>
       )}
+      {isIOS && appleReady && (
+        <button className="wallet-button" onClick={addToAppleWallet} disabled={walletBusy}>
+          {walletBusy ? "Bezig…" : "Toevoegen aan Apple Wallet"}
+        </button>
+      )}
 
       {pushSupported ? (
         push === "on" ? (
@@ -111,7 +131,7 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
             {push === "busy" ? "Bezig…" : "🔔 Meldingen aanzetten"}
           </button>
         )
-      ) : isIOS && !isStandalone ? (
+      ) : isIOS && !isStandalone && !appleReady ? (
         <div className="ios-tip">
           <strong>Meldingen op uw iPhone?</strong>
           <ol>
