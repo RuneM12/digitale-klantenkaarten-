@@ -145,9 +145,10 @@ function textOn(hex: string | undefined): string {
   return lum > 0.6 ? "rgb(31, 41, 55)" : "rgb(255, 255, 255)";
 }
 
-export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass, hasLogoImage: boolean) {
+export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass, _hasLogoImage: boolean, rewardTitle = "uw beloning") {
   const toGo = Math.max(0, m.stamp_goal - c.stamp_balance);
   const bg = m.branding.primary_color ?? "#1B2F5E";
+  const accent = m.branding.highlight_color ?? m.branding.accent_color;
   const back: Record<string, unknown>[] = [];
   // Een gewijzigd bericht geeft een melding op het toestel (changeMessage).
   back.push({
@@ -156,6 +157,7 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
     value: p.last_message ?? `Welkom bij ${m.name}!`,
     changeMessage: "%@",
   });
+  back.push({ key: "spaar", label: "Zo spaart u", value: `${m.stamp_goal} stempels = ${rewardTitle}.` });
   back.push({
     key: "online",
     label: "Uw kaart online",
@@ -164,6 +166,7 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
   });
   if (m.branding.tagline) back.push({ key: "zaak", label: m.name, value: m.branding.tagline });
 
+  const ready = c.reward_credits > 0;
   return {
     formatVersion: 1,
     passTypeIdentifier: cfg.pass_type_id,
@@ -173,31 +176,47 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
     webServiceURL: webServiceUrl(),
     organizationName: m.name,
     description: `Stempelkaart ${m.name}`,
-    ...(hasLogoImage ? {} : { logoText: m.name }),
+    // Naam van de zaak altijd naast het (kleine) logo.
+    logoText: m.name,
     backgroundColor: rgb(bg, "#1B2F5E"),
     foregroundColor: textOn(bg),
-    labelColor: textOn(bg),
+    labelColor: accent && /^#[0-9a-f]{6}$/i.test(accent) && contrast(accent, bg) > 2.5 ? rgb(accent, "#B8894F") : textOn(bg),
     sharingProhibited: true,
     storeCard: {
-      headerFields: [{ key: "tegoed", label: "BELONING", value: c.reward_credits, textAlignment: "PKTextAlignmentRight" }],
-      primaryFields: [{ key: "stempels", label: "STEMPELS", value: `${c.stamp_balance} / ${m.stamp_goal}` }],
-      secondaryFields: [{ key: "naam", label: "KLANT", value: c.first_name }],
-      auxiliaryFields: [{
-        key: "status",
-        label: c.reward_credits > 0 ? "UW BELONING WACHT" : "NOG TE SPAREN",
-        value: c.reward_credits > 0
-          ? "Toon deze kaart aan de kassa"
-          : `${toGo} ${toGo === 1 ? "stempel" : "stempels"}`,
-      }],
+      // Kop: zichtbaar als de kaart tussen andere kaarten in Wallet zit.
+      headerFields: [{ key: "stempels", label: "STEMPELS", value: `${c.stamp_balance}/${m.stamp_goal}` }],
+      // Geen tekst over de stempelrij (strip-afbeelding).
+      primaryFields: [],
+      secondaryFields: [
+        { key: "naam", label: "KLANT", value: c.first_name },
+        ready
+          ? { key: "status", label: "KLAAR OM IN TE WISSELEN", value: c.reward_credits === 1 ? "1 beloning" : `${c.reward_credits} beloningen`, textAlignment: "PKTextAlignmentRight", changeMessage: "Uw beloning wacht op u: %@" }
+          : { key: "status", label: "NOG TE SPAREN", value: `${toGo} ${toGo === 1 ? "stempel" : "stempels"}`, textAlignment: "PKTextAlignmentRight" },
+      ],
+      auxiliaryFields: [{ key: "beloning", label: "BELONING", value: rewardTitle }],
       backFields: back,
     },
   };
 }
 
+/** Contrastverhouding tussen twee hex-kleuren (WCAG). */
+function contrast(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  };
+  const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (l1 + 0.05) / (l2 + 0.05);
+}
+
 // Beeldbewerking: de Deno-versie van ImageScript (de npm-versie werkt niet op Supabase).
 // Pas laden wanneer een kaart gemaakt wordt, zodat de rest van de functie altijd werkt.
 type Image = {
-  width: number; height: number;
+  width: number; height: number; bitmap: Uint8ClampedArray;
   clone(): Image; resize(w: number, h: number): Image; composite(i: Image, x: number, y: number): Image;
   encode(): Promise<Uint8Array>;
 };
@@ -223,12 +242,39 @@ async function fetchImage(url: string): Promise<Image | null> {
   }
 }
 
+/** Verkleint met gemiddelde per vlak (scherp en zonder gaten in dunne lijnen). */
+async function downscale(img: Image, w: number, h: number): Promise<Image> {
+  const Img = await imageLib();
+  const out = new Img(w, h);
+  const src = img.bitmap, dst = out.bitmap, sw = img.width, sh = img.height;
+  const fx = sw / w, fy = sh / h;
+  for (let y = 0; y < h; y++) {
+    const y0 = y * fy, y1 = y0 + fy;
+    for (let x = 0; x < w; x++) {
+      const x0 = x * fx, x1 = x0 + fx;
+      let r = 0, g = 0, b = 0, a = 0, area = 0;
+      for (let sy = Math.floor(y0); sy < Math.min(sh, Math.ceil(y1)); sy++) {
+        const wy = Math.min(y1, sy + 1) - Math.max(y0, sy);
+        for (let sx = Math.floor(x0); sx < Math.min(sw, Math.ceil(x1)); sx++) {
+          const wgt = wy * (Math.min(x1, sx + 1) - Math.max(x0, sx));
+          const i = (sy * sw + sx) * 4, al = src[i + 3] * wgt;
+          r += src[i] * al; g += src[i + 1] * al; b += src[i + 2] * al; a += al; area += wgt;
+        }
+      }
+      const o = (y * w + x) * 4;
+      if (a > 0) { dst[o] = r / a; dst[o + 1] = g / a; dst[o + 2] = b / a; }
+      dst[o + 3] = area > 0 ? a / area : 0;
+    }
+  }
+  return out;
+}
+
 /** Past een afbeelding in een kader van w x h (zonder vervormen, transparante rand). */
 async function fit(img: Image, w: number, h: number, pad = false): Promise<Uint8Array> {
-  const scale = Math.min(w / img.width, h / img.height);
+  const scale = Math.min(w / img.width, h / img.height, 1);
   const nw = Math.max(1, Math.round(img.width * scale));
   const nh = Math.max(1, Math.round(img.height * scale));
-  const resized = img.clone().resize(nw, nh);
+  const resized = scale < 1 ? await downscale(img, nw, nh) : img.clone().resize(nw, nh);
   if (!pad) return await resized.encode();
   const Img = await imageLib();
   const canvas = new Img(w, h);
@@ -242,8 +288,9 @@ async function passImages(m: Merchant): Promise<{ files: Record<string, Uint8Arr
   if (hit && Date.now() - hit.at < 10 * 60_000) return hit;
 
   const logoSrc = m.branding.wallet_logo_url ?? m.branding.logo_url;
-  const logo = logoSrc ? await fetchImage(logoSrc) : null;
-  const icon = logo ?? await fetchImage(`${APP_URL}/icon-512.png`);
+  const rawLogo = logoSrc ? await fetchImage(logoSrc) : null;
+  const logo = rawLogo ? cropToContent(keyOutBackground(rawLogo)) : null;
+  const icon = rawLogo ?? await fetchImage(`${APP_URL}/icon-512.png`);
   if (!icon) throw new Error("Geen icoon gevonden voor de kaart");
 
   const files: Record<string, Uint8Array> = {};
@@ -251,14 +298,113 @@ async function passImages(m: Merchant): Promise<{ files: Record<string, Uint8Arr
   for (const [name, size] of [["icon.png", 29], ["icon@2x.png", 58], ["icon@3x.png", 87]] as const) {
     files[name] = await fit(icon, size, size, true);
   }
+  // Logo: klein links bovenaan, met de naam van de zaak ernaast.
   if (logo) {
-    for (const [name, w, h] of [["logo.png", 160, 50], ["logo@2x.png", 320, 100], ["logo@3x.png", 480, 150]] as const) {
-      files[name] = await fit(logo, w, h);
+    for (const [name, k] of [["logo.png", 1], ["logo@2x.png", 2], ["logo@3x.png", 3]] as const) {
+      files[name] = await fit(logo, 90 * k, 44 * k);
     }
   }
   const entry = { at: Date.now(), files, hasLogo: Boolean(logo) };
   imageCache.set(key, entry);
   return entry;
+}
+
+function hexRgb(hex: string | undefined, fallback: string): [number, number, number] {
+  const h = /^#[0-9a-f]{6}$/i.test(hex ?? "") ? hex! : fallback;
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** Effen achtergrond van een logo doorzichtig maken (kleur van de hoeken), met zachte randen. */
+function keyOutBackground(img: Image): Image {
+  const out = img.clone();
+  const b = out.bitmap, w = out.width, h = out.height;
+  const at = (x: number, y: number) => (y * w + x) * 4;
+  const corners = [at(0, 0), at(w - 1, 0), at(0, h - 1), at(w - 1, h - 1)];
+  if (corners.some((i) => b[i + 3] < 250)) return out; // al doorzichtig
+  const [r0, g0, b0] = [b[corners[0]], b[corners[0] + 1], b[corners[0] + 2]];
+  const near = corners.every((i) => Math.abs(b[i] - r0) + Math.abs(b[i + 1] - g0) + Math.abs(b[i + 2] - b0) < 30);
+  if (!near) return out; // geen effen achtergrond
+  for (let i = 0; i < b.length; i += 4) {
+    const d = Math.abs(b[i] - r0) + Math.abs(b[i + 1] - g0) + Math.abs(b[i + 2] - b0);
+    if (d < 24) b[i + 3] = 0;
+    else if (d < 90) b[i + 3] = Math.round(b[i + 3] * (d - 24) / 66);
+  }
+  return out;
+}
+
+/** Lege (doorzichtige) randen wegknippen. */
+function cropToContent(img: Image): Image {
+  const b = img.bitmap, w = img.width, h = img.height;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (b[(y * w + x) * 4 + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return img;
+  const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.04);
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+  // deno-lint-ignore no-explicit-any
+  return (img as any).clone().crop(x0, y0, x1 - x0 + 1, y1 - y0 + 1) as Image;
+}
+
+/** Stempelrij als strip-afbeelding: gevulde rondjes voor behaalde stempels, open rondjes voor de rest. */
+async function stampStrip(m: Merchant, have: number, scale: number): Promise<Uint8Array> {
+  const W = 375 * scale, H = 144 * scale;
+  const Img = await imageLib();
+  const img = new Img(W, H);
+  const b = img.bitmap;
+  const bg = hexRgb(m.branding.primary_color, "#1B2F5E");
+  const gold = hexRgb(m.branding.highlight_color ?? m.branding.accent_color, "#B8894F");
+  for (let i = 0; i < b.length; i += 4) { b[i] = bg[0]; b[i + 1] = bg[1]; b[i + 2] = bg[2]; b[i + 3] = 255; }
+
+  const goal = Math.max(1, Math.min(m.stamp_goal, 30));
+  const rows = goal <= 6 ? 1 : goal <= 16 ? 2 : 3;
+  const perRow = Math.ceil(goal / rows);
+  const padX = 16 * scale, padY = 14 * scale;
+  const cell = Math.min((W - 2 * padX) / perRow, (H - 2 * padY) / rows);
+  const r = cell * 0.34, ring = Math.max(1.2 * scale, r * 0.09);
+  const gridW = cell * perRow, gridH = cell * rows;
+  const ox = (W - gridW) / 2, oy = (H - gridH) / 2;
+
+  const paint = (cx: number, cy: number, filled: boolean) => {
+    const x0 = Math.floor(cx - r - 2), x1 = Math.ceil(cx + r + 2);
+    const y0 = Math.floor(cy - r - 2), y1 = Math.ceil(cy + r + 2);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      const outer = Math.min(1, Math.max(0, r - d + 0.5));
+      const cover = filled ? outer : outer * Math.min(1, Math.max(0, d - (r - ring) + 0.5));
+      if (cover <= 0) continue;
+      const i = (y * W + x) * 4;
+      for (let k = 0; k < 3; k++) b[i + k] = Math.round(b[i + k] * (1 - cover) + gold[k] * cover);
+    }
+    if (filled) {
+      // klein vinkje in de kleur van de kaart
+      const t = r * 0.11;
+      const pts: [number, number][] = [[cx - r * 0.42, cy + r * 0.02], [cx - r * 0.12, cy + r * 0.32], [cx + r * 0.45, cy - r * 0.3]];
+      for (let s = 0; s < 2; s++) {
+        const [ax, ay] = pts[s], [bx, by] = pts[s + 1];
+        for (let y = Math.floor(Math.min(ay, by) - t - 1); y <= Math.ceil(Math.max(ay, by) + t + 1); y++) {
+          for (let x = Math.floor(Math.min(ax, bx) - t - 1); x <= Math.ceil(Math.max(ax, bx) + t + 1); x++) {
+            const px = x + 0.5, py = y + 0.5, vx = bx - ax, vy = by - ay;
+            const u = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy)));
+            const d = Math.hypot(px - (ax + u * vx), py - (ay + u * vy));
+            const cover = Math.min(1, Math.max(0, t - d + 0.5));
+            if (cover <= 0) continue;
+            const i = (y * W + x) * 4;
+            for (let k = 0; k < 3; k++) b[i + k] = Math.round(b[i + k] * (1 - cover) + bg[k] * cover);
+          }
+        }
+      }
+    }
+  };
+  for (let n = 0; n < goal; n++) {
+    const row = Math.floor(n / perRow), col = n % perRow;
+    const inRow = row === rows - 1 ? goal - perRow * (rows - 1) : perRow;
+    const rowOx = ox + (perRow - inRow) * cell / 2;
+    paint(rowOx + (col + 0.5) * cell, oy + (row + 0.5) * cell, n < have);
+  }
+  return await img.encode();
 }
 
 let wwdrPem: string | null = null;
@@ -279,12 +425,18 @@ function sha1Hex(data: Uint8Array): string {
 }
 
 /** Bouwt de volledige, ondertekende .pkpass. */
-export async function buildPass(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass): Promise<Uint8Array> {
+export async function buildPass(
+  cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass, rewardTitle?: string,
+): Promise<Uint8Array> {
   if (!isReady(cfg)) throw new Error("Apple Wallet is nog niet ingesteld");
   const { files: images, hasLogo } = await passImages(m);
+  const have = Math.min(c.stamp_balance, m.stamp_goal);
   const files: Record<string, Uint8Array> = {
-    "pass.json": new TextEncoder().encode(JSON.stringify(passJson(cfg, m, c, p, hasLogo))),
+    "pass.json": new TextEncoder().encode(JSON.stringify(passJson(cfg, m, c, p, hasLogo, rewardTitle))),
     ...images,
+    "strip.png": await stampStrip(m, have, 1),
+    "strip@2x.png": await stampStrip(m, have, 2),
+    "strip@3x.png": await stampStrip(m, have, 3),
   };
   const manifest: Record<string, string> = {};
   for (const [name, data] of Object.entries(files)) manifest[name] = sha1Hex(data);

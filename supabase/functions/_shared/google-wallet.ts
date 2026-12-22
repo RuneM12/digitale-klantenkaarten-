@@ -14,7 +14,10 @@ export type Merchant = {
   name: string;
   stamp_goal: number;
   near_reward_threshold: number;
-  branding: { primary_color?: string; tagline?: string; wallet_logo_url?: string; logo_url?: string };
+  branding: {
+    primary_color?: string; accent_color?: string; highlight_color?: string;
+    tagline?: string; wallet_logo_url?: string; logo_url?: string;
+  };
 };
 export type Customer = { id: string; first_name: string; stamp_balance: number; reward_credits: number };
 
