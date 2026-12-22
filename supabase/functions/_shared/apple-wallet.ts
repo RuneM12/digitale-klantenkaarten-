@@ -157,6 +157,14 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
     value: p.last_message ?? `Welkom bij ${m.name}!`,
     changeMessage: "%@",
   });
+  if (m.branding.website_url) {
+    back.push({ key: "website", label: "Website", value: m.branding.website_url,
+      attributedValue: `<a href="${m.branding.website_url}">Bezoek onze website</a>` });
+  }
+  if (m.branding.review_url) {
+    back.push({ key: "reviews", label: "Tevreden?", value: m.branding.review_url,
+      attributedValue: `<a href="${m.branding.review_url}">Laat een review achter</a>` });
+  }
   back.push({ key: "spaar", label: "Zo spaart u", value: `${m.stamp_goal} stempels = ${rewardTitle}.` });
   back.push({
     key: "online",

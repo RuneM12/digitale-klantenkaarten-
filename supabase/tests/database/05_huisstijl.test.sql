@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(11);
+select plan(14);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000005a1', 'eigenaar-a5@test.local'),
@@ -44,8 +44,12 @@ select throws_ok($$select public.admin_set_branding('50000000-0000-0000-0000-000
   '22023', null, 'ongeldige kleur geweigerd');
 select throws_ok($$select public.admin_set_branding('50000000-0000-0000-0000-00000000000a', '{"logo_url":"https://evil.test/x.png"}')$$,
   '22023', null, 'logo van een vreemde site geweigerd');
+select throws_ok($$select public.admin_set_branding('50000000-0000-0000-0000-00000000000a', '{"website_url":"javascript:alert(1)"}')$$,
+  '22023', null, 'websitelink zonder https geweigerd');
+select throws_ok($$select public.admin_set_branding('50000000-0000-0000-0000-00000000000a', '{"review_url":"https://x.test/\"><b>"}')$$,
+  '22023', null, 'reviewlink met HTML-tekens geweigerd');
 select lives_ok($$select public.admin_set_branding('50000000-0000-0000-0000-00000000000a',
-  '{"primary_color":"#AA3300","accent_color":"#fff8f0","tagline":"Knippen met liefde","onbekend":"x",
+  '{"website_url":"https://kapper.test","review_url":"https://g.page/r/abc/review","primary_color":"#AA3300","accent_color":"#fff8f0","tagline":"Knippen met liefde","onbekend":"x",
     "logo_url":"https://abc.supabase.co/storage/v1/object/public/logos/test5-kapper/logo-1.png",
     "logo_text":{"title":"Testkapper","subtitle":"sinds 1990"}}', 'Gratis knipbeurt + koffie')$$,
   'geldige huisstijl wordt bewaard');
