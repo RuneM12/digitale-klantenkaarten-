@@ -4,6 +4,7 @@ import { corsHeaders, json } from "../_shared/cors.ts";
 import { asAdmin, asCaller, loadMerchant } from "../_shared/admin.ts";
 import { addMessage, APP_URL } from "../_shared/google-wallet.ts";
 import { sendPush } from "../_shared/push.ts";
+import { loadConfig, pushUpdate } from "../_shared/apple-wallet.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -26,6 +27,17 @@ Deno.serve(async (req) => {
       .eq("merchant_id", merchant.id).eq("platform", "google");
     let wallet = 0;
     for (const p of passes ?? []) if (await addMessage(p.object_id, msg!.title, msg!.body)) wallet++;
+
+    // Apple Wallet: nieuw bericht op de achterkant (geeft een melding), daarna de iPhones verwittigen
+    const { data: applePasses } = await admin.from("wallet_passes").select("customer_id")
+      .eq("merchant_id", merchant.id).eq("platform", "apple");
+    if (applePasses?.length) {
+      const now = new Date().toISOString();
+      await admin.from("wallet_passes").update({ last_message: `${msg!.title}: ${msg!.body}`, last_message_at: now, synced_at: now })
+        .eq("merchant_id", merchant.id).eq("platform", "apple");
+      const cfg = await loadConfig(admin);
+      for (const p of applePasses) if (await pushUpdate(admin, cfg, p.customer_id)) wallet++;
+    }
 
     const { data: subs } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth")
       .eq("merchant_id", merchant.id);

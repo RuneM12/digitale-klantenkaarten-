@@ -313,3 +313,9 @@ a.button.small { min-height: 34px; padding: 0.35rem 0.75rem; font-size: 0.9rem; 
 .beheer-kicker { margin: 0; color: #b45309; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
 .login-foot { margin: 1.25rem 0 0; text-align: center; font-size: 0.8rem; }
 .login-foot a { color: #9ca3af; }
+
+/* Apple Wallet instellen */
+.apple-steps { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 1rem; }
+.apple-steps li > strong { display: block; margin-bottom: 0.35rem; }
+.apple-steps li.done > strong::after { content: " ✓"; color: #16a34a; }
+.apple-steps .row label { flex: 1 1 200px; }
