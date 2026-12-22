@@ -128,7 +128,7 @@ export function cardState(m: Merchant, c: Customer) {
 /** Links op de kaart: online kaart, en (indien ingesteld) website en reviews van de zaak. */
 export function cardLinks(m: Merchant) {
   const uris = [{ id: "kaart", uri: `${APP_URL}/s/${m.slug}`, description: "Mijn stempelkaart online" }];
-  if (m.branding.website_url) uris.push({ id: "website", uri: m.branding.website_url, description: `Website ${m.name}` });
+  if (m.branding.website_url) uris.push({ id: "website", uri: m.branding.website_url, description: "Bezoek onze website" });
   if (m.branding.review_url) uris.push({ id: "reviews", uri: m.branding.review_url, description: "Laat een review achter" });
   return { uris };
 }
