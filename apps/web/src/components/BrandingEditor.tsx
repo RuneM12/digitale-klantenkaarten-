@@ -13,6 +13,7 @@ export type Branding = {
   tagline?: string;
   website_url?: string;
   review_url?: string;
+  daily_quote?: boolean;
   logo_url?: string;
   logo_text?: LogoText;
 };
@@ -78,9 +79,13 @@ export function BrandingEditor({ merchant, onClose }: Props) {
     const { error: walletError } = await supabase.functions.invoke("customer-wallet", {
       body: { action: "admin-sync-class", merchant_id: merchant.id },
     });
+    // Quote van de dag meteen op de bestaande kaarten zetten, of eraf halen.
+    const { data: quote, error: quoteError } = await supabase.functions.invoke("daily-quote", {
+      body: { merchant_id: merchant.id },
+    });
     setBusy(false);
-    setInfo(walletError
-      ? "Huisstijl bewaard. De Wallet-kaart kon nog niet bijgewerkt worden; dat gebeurt bij de volgende nieuwe kaart."
+    setInfo(walletError || quoteError || !quote?.ok
+      ? "Huisstijl bewaard. Niet elke Wallet-kaart kon al bijgewerkt worden. Bewaar later nog eens om opnieuw te proberen."
       : "Huisstijl bewaard. Klantenpagina, kassa en Wallet-kaart zijn bijgewerkt.");
   }
 
@@ -160,6 +165,14 @@ export function BrandingEditor({ merchant, onClose }: Props) {
             Link naar reviews <span className="muted small">(optioneel, bv. uw Google-reviews)</span>
             <input type="url" maxLength={300} value={b.review_url ?? ""} placeholder="https://g.page/r/..."
                    onChange={(e) => set("review_url", e.target.value)} />
+          </label>
+          <label className="row">
+            <input type="checkbox" checked={b.daily_quote ?? false}
+                   onChange={(e) => set("daily_quote", e.target.checked)} />
+            <span>
+              Quote van de dag op de Wallet-kaart
+              <span className="muted small"> Elke ochtend een nieuwe zin, zonder melding. Op een iPhone staat hij op de achterkant van de kaart.</span>
+            </span>
           </label>
           <label>
             Beloning bij een volle kaart

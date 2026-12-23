@@ -5,6 +5,7 @@
 import { corsHeaders, json } from "../_shared/cors.ts";
 import { asAdmin, asCaller, loadCustomer, loadMerchant } from "../_shared/admin.ts";
 import { APP_URL, ensureClass, objectId, saveUrl } from "../_shared/google-wallet.ts";
+import { belgianDate } from "../_shared/quotes.ts";
 import { vapid } from "../_shared/push.ts";
 
 // Testversies van de webapp (Cloudflare-voorbeelden) mogen ook een kaart maken.
@@ -36,6 +37,7 @@ Deno.serve(async (req) => {
       await admin.from("wallet_passes").upsert({
         customer_id: customer.id, merchant_id: merchant.id, platform: "google", object_id: objectId(customer),
         last_balance: customer.stamp_balance, last_credits: customer.reward_credits,
+        quote_date: merchant.branding.daily_quote ? belgianDate() : null,
       }, { onConflict: "customer_id,platform" });
       await admin.from("customer_notify_state").upsert({
         customer_id: customer.id, last_balance: customer.stamp_balance, last_credits: customer.reward_credits,
