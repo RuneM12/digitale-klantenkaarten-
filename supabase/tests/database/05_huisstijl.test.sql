@@ -57,6 +57,8 @@ select lives_ok($$select public.admin_set_branding('50000000-0000-0000-0000-0000
 select pg_temp.login_als('00000000-0000-0000-0000-0000000005a1', 'aal1');
 select is((select branding ->> 'primary_color' from public.merchants where id = '50000000-0000-0000-0000-00000000000a'),
   '#aa3300', 'kleur bewaard (kleine letters)');
+select is((select (branding ->> 'website_url') || ' ' || (branding ->> 'review_url') from public.merchants where id = '50000000-0000-0000-0000-00000000000a'),
+  'https://kapper.test https://g.page/r/abc/review', 'links naar website en reviews bewaard');
 select ok(not ((select branding from public.merchants where id = '50000000-0000-0000-0000-00000000000a') ? 'onbekend'),
   'onbekende velden worden niet bewaard');
 select is((select branding ->> 'wallet_logo_url' from public.merchants where id = '50000000-0000-0000-0000-00000000000a'),
