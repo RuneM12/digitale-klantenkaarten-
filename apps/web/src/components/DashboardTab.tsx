@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabase";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
 import { CustomerDetail } from "./CustomerDetail";
 import { daysUntilBirthday, type CustomerRow } from "./CustomersTab";
+import { FeedbackCard } from "./FeedbackCard";
 import { MessagesCard } from "./MessagesCard";
 
 type VisitRow = { created_at: string; stamps: number; rewards_earned: number };
@@ -160,6 +161,7 @@ export function DashboardTab({ merchant, onOpenTab }: {
       </div>
 
       <MessagesCard merchant={merchant} />
+      <FeedbackCard merchantId={merchant.id} />
 
       <p className="muted small">
         Tik op een naam om de klantfiche te openen. Alle klanten vindt u onder{" "}

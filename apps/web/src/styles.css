@@ -325,3 +325,56 @@ a.button.small { min-height: 34px; padding: 0.35rem 0.75rem; font-size: 0.9rem; 
 .apple-steps li > strong { display: block; margin-bottom: 0.35rem; }
 .apple-steps li.done > strong::after { content: " ✓"; color: #16a34a; }
 .apple-steps .row label { flex: 1 1 200px; }
+
+/* ---------- Klantenpagina: foto, rond logo en knoppen ---------- */
+.landing { max-width: 480px; margin: 0 auto; padding-bottom: 2rem; }
+.landing-cover { height: 210px; position: relative; overflow: hidden; }
+.landing-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.landing-cover .badge { position: absolute; top: 0.75rem; right: 0.75rem; background: rgb(0 0 0 / 0.55); color: #fff; }
+.landing-head { display: flex; gap: 0.9rem; padding: 0 1rem; align-items: flex-start; }
+.landing-logo { flex: none; width: 88px; height: 88px; margin-top: -44px; border-radius: 50%; background: #fff; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); position: relative; }
+.landing-logo img { width: 74%; height: 74%; object-fit: contain; }
+.landing-logo img.fill { width: 100%; height: 100%; object-fit: cover; }
+.landing-logo.initial { font-size: 2.4rem; font-weight: 700; }
+.landing-title { min-width: 0; padding-top: 0.6rem; }
+.landing-title h1 { font-size: 22px; line-height: 1.2; margin: 0; color: #1f2937; overflow-wrap: anywhere; }
+.landing-title p { margin: 0.15rem 0 0; font-size: 15px; color: #4b5563; }
+.landing-buttons { display: flex; flex-direction: column; gap: 12px; padding: 1.25rem 1rem 0; }
+.landing-button { display: flex; align-items: center; gap: 0.9rem; width: 100%; min-height: 72px; padding: 0.75rem 1rem;
+  background: #fff; color: #1f2937; border-radius: 16px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); text-align: left;
+  text-decoration: none; font-size: 17px; font-weight: 600; }
+.landing-button:active { background: #f9fafb; }
+.landing-button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.landing-icon { flex: none; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.landing-icon.sparen { background: #fce7f3; color: #db2777; }
+.landing-icon.menu { background: #ffedd5; color: #c2410c; }
+.landing-icon.wifi { background: #dcfce7; color: #15803d; }
+.landing-icon.feedback { background: #dbeafe; color: #1d4ed8; }
+.landing-icon.review { background: #f3f4f6; }
+.landing-label { flex: 1; min-width: 0; line-height: 1.25; }
+.landing-sub { display: block; font-size: 0.85rem; font-weight: 400; color: #6b7280; font-variant-numeric: tabular-nums; }
+.landing-arrow { font-size: 1.5rem; line-height: 1; color: #9ca3af; }
+button.back-button { position: absolute; top: 0.6rem; left: 0.75rem; background: #fff; color: #1f2937; border-radius: 999px;
+  padding: 0.35rem 0.9rem 0.35rem 0.75rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+.customer-head:has(.back-button) { padding-top: 4rem; }
+.wifi-facts { margin: 0; display: grid; gap: 0.1rem; }
+.wifi-facts dt { color: #6b7280; font-size: 0.85rem; }
+.wifi-facts dd { margin: 0 0 0.6rem; font-size: 1.25rem; font-weight: 600; overflow-wrap: anywhere; user-select: all; }
+.wifi-steps { margin: 0; padding-left: 1.2rem; }
+
+/* Klantenpagina instellen in het beheer */
+.cover-thumb { width: 128px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #e5e7eb; }
+.button-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.button-item { border: 1px solid #e5e7eb; border-radius: 10px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.button-item.off { background: #f9fafb; }
+.button-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.button-item-head .pill { margin: 0; align-self: center; }
+.button-move { margin-left: auto; display: flex; gap: 0.35rem; }
+.button-move button { min-width: 44px; }
+.feedback-row { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.55rem 0.25rem; }
+/* Op een gsm mogen velden en bestandskiezers de kolom niet breder duwen */
+.branding-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.branding-editor fieldset { min-width: 0; }
+.branding-editor label, .branding-editor input { min-width: 0; max-width: 100%; }
+@media (max-width: 800px) { .branding-grid { grid-template-columns: minmax(0, 1fr); } }

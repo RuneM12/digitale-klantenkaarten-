@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { BirthdayInput, emptyBirthday, parseBirthday, type BirthdayParts } from "../components/BirthdayInput";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { customerClient as sb, errorText } from "../lib/supabase";
 import { StampGrid } from "../components/StampGrid";
-import { TextLogo, type LogoText } from "../components/TextLogo";
+import { TextLogo } from "../components/TextLogo";
+import { CustomerLanding } from "../components/CustomerLanding";
+import { visibleButtons, type ButtonKey, type CustomerPageSettings, type PageBranding } from "../lib/customerPage";
 import { WalletAndNotifications } from "../components/WalletAndNotifications";
 
 type Merchant = {
@@ -13,15 +15,8 @@ type Merchant = {
   stamp_goal: number;
   is_demo: boolean;
   reward_title: string | null;
-  branding: {
-    primary_color?: string;
-    accent_color?: string;
-    highlight_color?: string;
-    background_color?: string;
-    tagline?: string;
-    logo_text?: LogoText;
-    logo_url?: string;
-  };
+  branding: PageBranding;
+  customer_page?: CustomerPageSettings;
 };
 type Card = {
   first_name: string;
@@ -35,7 +30,10 @@ type Card = {
 };
 type Notice = { kind: "success" | "info" | "error"; text: string } | null;
 
-// De klantenpagina: opent wanneer de klant het QR-bordje scant.
+// Schermen achter de knoppen, in de link als ?scherm=… zodat de terugknop van de gsm werkt.
+const SCREENS: ButtonKey[] = ["sparen", "wifi", "feedback"];
+
+// De klantenpagina: opent wanneer de klant het QR-bordje scant. Eerst de knoppen, daarachter de stempelkaart.
 // Geen app en geen wachtwoord: de gsm krijgt een anonieme sessie die onthouden wordt.
 export function CustomerPage() {
   const { slug = "" } = useParams();
@@ -43,6 +41,18 @@ export function CustomerPage() {
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const firstLoad = useRef(true);
+
+  const openScreen = useCallback((key: ButtonKey | null, replace = false) => {
+    setParams((old) => {
+      const next = new URLSearchParams(old);
+      if (key) next.set("scherm", key);
+      else next.delete("scherm");
+      return next;
+    }, { replace });
+    window.scrollTo(0, 0);
+  }, [setParams]);
 
   const loadCard = useCallback(async () => {
     const { data, error } = await sb.rpc("customer_card", { p_slug: slug });
@@ -68,8 +78,13 @@ export function CustomerPage() {
           return;
         }
       }
-      await loadCard();
+      const loaded = await loadCard();
+      // Wacht er nog een aanvraag aan de kassa? Dan meteen naar de kaart met het nummer.
+      if (firstLoad.current && loaded?.pending_request_id) openScreen("sparen", true);
+      firstLoad.current = false;
     })();
+    // openScreen wisselt bij elke navigatie en mag de zaak niet opnieuw laden
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, loadCard]);
 
   // 2. Een open aanvraag live volgen (met een trage reserve-controle voor als live wegvalt)
@@ -124,33 +139,29 @@ export function CustomerPage() {
   }
 
   const color = merchant.branding.primary_color ?? "#334155";
-  const accent = merchant.branding.accent_color ?? "#f1f5f9";
-  const logo = merchant.branding.logo_text;
+  const page = merchant.customer_page;
+  const buttons = visibleButtons(page, merchant.branding);
+  const screen = SCREENS.find((k) => k === params.get("scherm") && buttons.some((b) => b.key === k));
+
+  if (!screen) {
+    return (
+      <div className="customer" style={{ background: merchant.branding.accent_color ?? "#f1f5f9" }}>
+        <CustomerLanding name={merchant.name} isDemo={merchant.is_demo} branding={merchant.branding} page={page}
+                         card={card} onOpen={openScreen} />
+      </div>
+    );
+  }
+
+  const back = () => openScreen(null);
+  if (screen === "wifi") {
+    return <Shell merchant={merchant} onBack={back}><WifiCard page={page ?? {}} color={color} /></Shell>;
+  }
+  if (screen === "feedback") {
+    return <Shell merchant={merchant} onBack={back}><FeedbackForm slug={slug} color={color} /></Shell>;
+  }
 
   return (
-    <div className="customer" style={{ background: accent }}>
-      {merchant.branding.logo_url ? (
-        <header className="customer-head light" style={{ background: merchant.branding.background_color ?? "#fff" }}>
-          <h1 className="visually-hidden">{merchant.name}</h1>
-          <img src={merchant.branding.logo_url} alt={`Logo ${merchant.name}`} className="customer-logo" />
-          {merchant.branding.tagline && <p className="customer-tagline" style={{ color }}>{merchant.branding.tagline}</p>}
-          {merchant.is_demo && <span className="badge">demo</span>}
-        </header>
-      ) : logo ? (
-        <header className="customer-head light" style={{ background: merchant.branding.background_color ?? "#fff" }}>
-          <h1 className="visually-hidden">{merchant.name}</h1>
-          <TextLogo logo={logo} color={color} accent={merchant.branding.highlight_color} />
-          {merchant.is_demo && <span className="badge">demo</span>}
-        </header>
-      ) : (
-        <header className="customer-head" style={{ background: color }}>
-          <h1>{merchant.name}</h1>
-          {merchant.branding.tagline && <p>{merchant.branding.tagline}</p>}
-          {merchant.is_demo && <span className="badge">demo</span>}
-        </header>
-      )}
-
-      <main className="customer-body">
+    <Shell merchant={merchant} onBack={back}>
         {notice && <p className={`notice ${notice.kind}`} role="status">{notice.text}</p>}
 
         {card === undefined && <p className="center muted">Laden…</p>}
@@ -216,8 +227,111 @@ export function CustomerPage() {
             )}
           </>
         )}
-      </main>
+    </Shell>
+  );
+}
+
+// Kop in de huisstijl met een knop Terug, en daaronder de inhoud van het scherm.
+function Shell({ merchant, onBack, children }: { merchant: Merchant; onBack: () => void; children: ReactNode }) {
+  const { logo_url, logo_text, tagline, primary_color, highlight_color, background_color, accent_color } = merchant.branding;
+  const color = primary_color ?? "#334155";
+  const light = Boolean(logo_url || logo_text);
+  return (
+    <div className="customer" style={{ background: accent_color ?? "#f1f5f9" }}>
+      <header className={light ? "customer-head light" : "customer-head"}
+              style={{ background: light ? background_color ?? "#fff" : color }}>
+        <button className="back-button" onClick={onBack}>‹ Terug</button>
+        <h1 className={light ? "visually-hidden" : undefined}>{merchant.name}</h1>
+        {logo_url ? <img src={logo_url} alt={`Logo ${merchant.name}`} className="customer-logo" />
+          : logo_text ? <TextLogo logo={logo_text} color={color} accent={highlight_color} /> : null}
+        {tagline && (logo_url || !logo_text) && (
+          <p className={logo_url ? "customer-tagline" : undefined} style={logo_url ? { color } : undefined}>{tagline}</p>
+        )}
+        {merchant.is_demo && <span className="badge">demo</span>}
+      </header>
+      <main className="customer-body">{children}</main>
     </div>
+  );
+}
+
+function WifiCard({ page, color }: { page: CustomerPageSettings; color: string }) {
+  const [copied, setCopied] = useState<boolean | null>(null);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(page.wifi_password ?? "");
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <section className="card stack">
+      <h2>Verbind met de wifi</h2>
+      <dl className="wifi-facts">
+        <dt>Netwerk</dt>
+        <dd>{page.wifi_ssid}</dd>
+        <dt>Wachtwoord</dt>
+        <dd>{page.wifi_password ?? "Geen wachtwoord nodig"}</dd>
+      </dl>
+      {page.wifi_password && (
+        <button className="big" style={{ background: color }} onClick={copy}>
+          {copied ? "Gekopieerd ✓" : "Kopieer het wachtwoord"}
+        </button>
+      )}
+      {copied === false && (
+        <p className="error" role="alert">Kopiëren lukte niet. Hou uw vinger op het wachtwoord om het te kopiëren.</p>
+      )}
+      <ol className="wifi-steps muted">
+        <li>Open <strong>Instellingen</strong> op uw gsm en kies <strong>Wifi</strong>.</li>
+        <li>Tik op <strong>{page.wifi_ssid}</strong>.</li>
+        {page.wifi_password && <li>Plak het wachtwoord.</li>}
+      </ol>
+    </section>
+  );
+}
+
+function FeedbackForm({ slug, color }: { slug: string; color: string }) {
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const { error } = await sb.rpc("leave_feedback", { p_slug: slug, p_message: message });
+    setBusy(false);
+    if (error) return setError(errorText(error, "Versturen lukte niet. Probeer het later opnieuw."));
+    setSent(true);
+  }
+
+  if (sent) {
+    return (
+      <section className="card center-text" role="status">
+        <h2>Bedankt voor uw feedback</h2>
+        <p className="muted">Uw bericht is anoniem doorgegeven.</p>
+      </section>
+    );
+  }
+  return (
+    <section className="card">
+      <h2>Geef anoniem feedback</h2>
+      <p className="muted">Wat vond u goed, en wat kan beter? De zaak ziet niet wie dit bericht stuurt.</p>
+      <form className="stack" onSubmit={onSubmit}>
+        <label>
+          Uw bericht
+          <textarea required minLength={3} maxLength={1000} rows={5} value={message}
+                    onChange={(e) => setMessage(e.target.value)} />
+        </label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button type="submit" className="big" style={{ background: color }} disabled={busy || message.trim().length < 3}>
+          {busy ? "Bezig…" : "Versturen"}
+        </button>
+      </form>
+    </section>
   );
 }
 
