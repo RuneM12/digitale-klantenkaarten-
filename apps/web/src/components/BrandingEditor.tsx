@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { errorText, supabase } from "../lib/supabase";
+import { syncWalletCards, uploadLogo } from "../lib/brandingAdmin";
 import { TextLogo, type LogoText } from "./TextLogo";
 
 // Huisstijl van één zaak instellen (enkel platformbeheerder).
@@ -22,9 +23,6 @@ type Props = {
   merchant: { id: string; slug: string; name: string };
   onClose: () => void;
 };
-
-const MAX_BYTES = 2 * 1024 * 1024;
-const TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 export function BrandingEditor({ merchant, onClose }: Props) {
   const [loaded, setLoaded] = useState(false);
@@ -50,17 +48,13 @@ export function BrandingEditor({ merchant, onClose }: Props) {
   async function onFile(file: File | undefined) {
     if (!file) return;
     setError(null);
-    if (!TYPES.includes(file.type)) return setError("Kies een PNG-, JPG- of WebP-bestand.");
-    if (file.size > MAX_BYTES) return setError("Het logo mag max. 2 MB zijn.");
     setUploading(true);
-    const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-    const path = `${merchant.slug}/logo-${Date.now()}.${ext}`;
-    const { error: upError } = await supabase.storage.from("logos").upload(path, file, {
-      contentType: file.type, cacheControl: "31536000", upsert: false,
-    });
+    try {
+      set("logo_url", await uploadLogo(merchant.slug, file));
+    } catch (e) {
+      setError((e as Error).message);
+    }
     setUploading(false);
-    if (upError) return setError("Opladen mislukt. Probeer het opnieuw.");
-    set("logo_url", supabase.storage.from("logos").getPublicUrl(path).data.publicUrl);
   }
 
   async function onSave(e: FormEvent) {
@@ -75,16 +69,9 @@ export function BrandingEditor({ merchant, onClose }: Props) {
       setBusy(false);
       return setError(errorText(saveError, "Bewaren mislukt."));
     }
-    // De Google Wallet-kaartsoort meteen meenemen (bestaande kaarten krijgen zo ook het nieuwe logo).
-    const { error: walletError } = await supabase.functions.invoke("customer-wallet", {
-      body: { action: "admin-sync-class", merchant_id: merchant.id },
-    });
-    // Quote van de dag meteen op de bestaande kaarten zetten, of eraf halen.
-    const { data: quote, error: quoteError } = await supabase.functions.invoke("daily-quote", {
-      body: { merchant_id: merchant.id },
-    });
+    const synced = await syncWalletCards(merchant.id);
     setBusy(false);
-    setInfo(walletError || quoteError || !quote?.ok
+    setInfo(!synced
       ? "Huisstijl bewaard. Niet elke Wallet-kaart kon al bijgewerkt worden. Bewaar later nog eens om opnieuw te proberen."
       : "Huisstijl bewaard. Klantenpagina, kassa en Wallet-kaart zijn bijgewerkt.");
   }
@@ -186,7 +173,7 @@ export function BrandingEditor({ merchant, onClose }: Props) {
         </form>
 
         <div className="branding-preview" aria-label="Voorbeeld">
-          <p className="muted small">Voorbeeld klantenpagina</p>
+          <p className="muted small">Voorbeeld stempelkaart</p>
           <div className="preview-phone" style={{ background: accent }}>
             <PreviewHeader b={b} name={merchant.name} />
             <div className="preview-card">

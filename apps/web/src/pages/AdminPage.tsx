@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { signOut, useAuth } from "../lib/auth";
 import { MfaGate } from "../components/MfaGate";
 import { BrandingEditor } from "../components/BrandingEditor";
+import { CustomerPageEditor } from "../components/CustomerPageEditor";
 import { AppleWalletSetup } from "../components/AppleWalletSetup";
 
 type MerchantRow = {
@@ -99,7 +100,8 @@ function AdminDashboard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [editing, setEditing] = useState<OverviewRow | null>(null);
+  const [editing, setEditing] = useState<{ row: OverviewRow; screen: "huisstijl" | "klantenpagina" } | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
   const [showDemo, setShowDemo] = useState(true);
   const [loginLink, setLoginLink] = useState<{ merchant: string; email: string; link: string } | null>(null);
   const [linkBusy, setLinkBusy] = useState<string | null>(null);
@@ -115,6 +117,11 @@ function AdminDashboard() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Het scherm opent bovenaan: ernaartoe schuiven als de lijst lang is
+  useEffect(() => {
+    if (editing) editorRef.current?.scrollIntoView({ block: "start" });
+  }, [editing]);
 
   const visible = (rows ?? []).filter((r) => showDemo || !r.is_demo);
   const totals = visible.reduce(
@@ -209,8 +216,12 @@ function AdminDashboard() {
       </header>
 
       {editing && (
-        <div className="content">
-          <BrandingEditor key={editing.id} merchant={editing} onClose={() => { setEditing(null); load(); }} />
+        <div className="content" ref={editorRef}>
+          {editing.screen === "klantenpagina" ? (
+            <CustomerPageEditor key={editing.row.id} merchant={editing.row} onClose={() => { setEditing(null); load(); }} />
+          ) : (
+            <BrandingEditor key={editing.row.id} merchant={editing.row} onClose={() => { setEditing(null); load(); }} />
+          )}
         </div>
       )}
 
@@ -288,7 +299,10 @@ function AdminDashboard() {
                       <td>
                         <div className="overview-actions">
                           <a className="button small" href={`/app?zaak=${encodeURIComponent(r.slug)}`}>Openen</a>
-                          <button className="secondary small" onClick={() => setEditing(r)}>Huisstijl</button>
+                          <button className="secondary small" onClick={() => setEditing({ row: r, screen: "klantenpagina" })}>
+                            Klantenpagina
+                          </button>
+                          <button className="secondary small" onClick={() => setEditing({ row: r, screen: "huisstijl" })}>Huisstijl</button>
                           <button className="secondary small" disabled={linkBusy === r.id || !r.members.length}
                                   onClick={() => makeLoginLink(r)}>
                             {linkBusy === r.id ? "Bezig…" : "Inloglink"}

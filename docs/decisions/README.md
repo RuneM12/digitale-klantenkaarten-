@@ -11,3 +11,4 @@ Elke beslissing krijgt een kort bestand: wat we kozen, waarom, en wat het altern
 | [0005](0005-saldo-enkel-via-server.md) | Saldo's enkel via serverfuncties | aanvaard |
 | [0006](0006-klant-zonder-wachtwoord.md) | Klant zonder app of wachtwoord (anonieme sessie) | aanvaard |
 | [0007](0007-medewerkers-met-pincode.md) | Medewerkers met pincode (optie), correcties met reden | aanvaard |
+| [0008](0008-klantenpagina-instelbaar.md) | Klantenpagina per zaak instelbaar, anonieme feedback | aanvaard |

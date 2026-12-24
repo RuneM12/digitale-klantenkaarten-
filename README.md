@@ -55,6 +55,8 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 
 **Huisstijl per zaak**: in het beheerscherm (/admin) heeft elke zaak een knop **Huisstijl**. Daar laad je het logo op (PNG/JPG/WebP, max. 2 MB, opslag `logos` in Supabase), kies je vier kleuren, een slogan, een tekstlogo (als er geen afbeelding is) en de naam van de beloning, met een voorbeeld van de klantenpagina en de Wallet-kaart. Bewaren werkt ook meteen de Google Wallet-kaartsoort bij. Enkel voor de platformbeheerder met tweestapsverificatie.
 
+**Klantenpagina per zaak**: in /admin heeft elke zaak een knop **Klantenpagina**. Daar stel je de omslagfoto, het logo, de slogan en de knoppen in (sparen, menu, wifi, anonieme feedback, Google-review): aan of uit, volgorde, tekst en link, met een live voorbeeld. Een knop zonder link of gegevens blijft verborgen. De zaakvoerder leest de anonieme feedback onder Overzicht. Zie [0008](docs/decisions/0008-klantenpagina-instelbaar.md).
+
 **Quote van de dag** (optie per zaak, standaard uit): vink ze aan in het Huisstijl-scherm. Elke ochtend tussen 5 en 7 uur krijgt elke Wallet-kaart van die zaak een nieuwe zin, zonder melding voor de klant (pg_cron-taak `dagelijkse-quote` → serverfunctie `daily-quote`). Op de Google-kaart staat ze bij de kaartgegevens, op de Apple-kaart op de achterkant. De zinnen staan in `supabase/functions/_shared/quotes.ts` en zijn zelf geschreven.
 
 **Twee ingangen**: zaakvoerders melden zich aan op `/login`, de platformbeheerder op `/beheer` (donker scherm, daarna 2FA-code en het beheer op `/admin`).
