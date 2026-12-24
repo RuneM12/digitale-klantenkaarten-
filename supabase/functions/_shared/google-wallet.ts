@@ -191,14 +191,18 @@ export async function updateObject(m: Merchant, c: Customer): Promise<boolean> {
   return true;
 }
 
-/** Een bericht met melding op de kaart. Google beperkt dit tot enkele per dag per kaart. */
-export async function addMessage(objId: string, header: string, body: string): Promise<boolean> {
+/**
+ * Een bericht met melding op de kaart. Google beperkt dit tot 3 per dag per kaart.
+ * Met `endsAt` (ISO-datum) verdwijnt het bericht daarna vanzelf van de kaart.
+ */
+export async function addMessage(objId: string, header: string, body: string, endsAt?: string): Promise<boolean> {
   const res = await walletApi("POST", `/loyaltyObject/${encodeURIComponent(objId)}/addMessage`, {
     message: {
       id: `bericht-${Date.now()}`,
       header,
       body,
       messageType: "TEXT_AND_NOTIFY",
+      ...(endsAt ? { displayInterval: { end: { date: endsAt } } } : {}),
     },
   });
   if (!res.ok) console.warn("bericht op kaart mislukt", res.status, (await res.text()).slice(0, 200));

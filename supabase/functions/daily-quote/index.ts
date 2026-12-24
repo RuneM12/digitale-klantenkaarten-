@@ -2,6 +2,8 @@
 // de optie uitzette. De database roept dit elke ochtend aan (private.queue_daily_quotes),
 // het Huisstijl-scherm meteen na het bewaren.
 //
+// Haalt ook berichten van de zaak weg die niet meer lopen (voorkant van de Apple-kaart).
+//
 // De klant krijgt hiervan geen melding: de kaart verandert stil.
 //
 // Veilig om vaker aan te roepen: wallet_passes.quote_date onthoudt welke kaart vandaag al
@@ -26,22 +28,25 @@ Deno.serve(async (req) => {
   const admin = asAdmin();
   try {
     const merchant = await loadMerchant(admin, merchantId);
-    const quoteDate = merchant.branding.daily_quote ? belgianDate() : null;
+    const today = belgianDate();
+    const quoteDate = merchant.branding.daily_quote ? today : null;
 
-    let query = admin.from("wallet_passes").select("customer_id, platform").eq("merchant_id", merchant.id);
-    query = quoteDate
-      ? query.or(`quote_date.is.null,quote_date.neq.${quoteDate}`)
-      : query.not("quote_date", "is", null);
-    const { data: passes, error } = await query.order("created_at").limit(MAX_PER_CALL);
+    const quoteChanged = quoteDate ? `quote_date.is.null,quote_date.neq.${quoteDate}` : "quote_date.not.is.null";
+    const { data: passes, error } = await admin.from("wallet_passes").select("customer_id, platform, offer_until")
+      .eq("merchant_id", merchant.id).or(`${quoteChanged},offer_until.lt.${today}`)
+      .order("created_at").limit(MAX_PER_CALL);
     if (error) throw error;
 
     const cfg = passes.some((p) => p.platform === "apple") ? await loadConfig(admin) : null;
     let updated = 0, failed = 0;
-    const one = async (p: { customer_id: string; platform: string }) => {
+    const one = async (p: { customer_id: string; platform: string; offer_until: string | null }) => {
       try {
         if (p.platform === "google") await updateObject(merchant, await loadCustomer(admin, p.customer_id));
         const { error: saveError } = await admin.from("wallet_passes")
-          .update({ quote_date: quoteDate, synced_at: new Date().toISOString() })
+          .update({
+            quote_date: quoteDate, synced_at: new Date().toISOString(),
+            ...(p.offer_until && p.offer_until < today ? { offer_title: null, offer_text: null, offer_until: null } : {}),
+          })
           .eq("customer_id", p.customer_id).eq("platform", p.platform);
         if (saveError) throw saveError;
         // De iPhone haalt de kaart zelf opnieuw op, daarom pas verwittigen na het bewaren.

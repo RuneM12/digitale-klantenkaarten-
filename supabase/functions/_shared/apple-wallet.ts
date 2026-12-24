@@ -10,7 +10,8 @@ import forge from "npm:node-forge@1.3.1";
 import { zipSync } from "npm:fflate@0.8.2";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { APP_URL, type Customer, type Merchant } from "./google-wallet.ts";
-import { quoteOfTheDay } from "./quotes.ts";
+import { belgianDate, quoteOfTheDay } from "./quotes.ts";
+import { shortDate } from "./offer.ts";
 
 export type AppleConfig = {
   team_id: string | null;
@@ -27,6 +28,9 @@ export type ApplePass = {
   customer_id: string;
   auth_token: string;
   last_message: string | null;
+  offer_title?: string | null;
+  offer_text?: string | null;
+  offer_until?: string | null;
   synced_at: string | null;
 };
 
@@ -150,7 +154,22 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
   const toGo = Math.max(0, m.stamp_goal - c.stamp_balance);
   const bg = m.branding.primary_color ?? "#1B2F5E";
   const accent = m.branding.highlight_color ?? m.branding.accent_color;
+  // Loopt er een aanbieding, dan staat ze op de voorkant en met de volledige tekst bovenaan de
+  // achterkant. Enkel "bericht" geeft een melding: bij twee gewijzigde velden met een melding
+  // kiest de iPhone zelf wat hij toont.
+  const offer = p.offer_title && p.offer_text && p.offer_until && p.offer_until >= belgianDate()
+    ? { title: p.offer_title, text: p.offer_text, label: `NIEUWS T/M ${shortDate(p.offer_until).toUpperCase()}` }
+    : null;
+  const message = {
+    key: "bericht",
+    label: "Laatste bericht",
+    value: p.last_message ?? `Welkom bij ${m.name}!`,
+    changeMessage: "%@",
+  };
   const back: Record<string, unknown>[] = [];
+  // Kwam er na de aanbieding nog een persoonlijk bericht (bv. "Bijna aan uw beloning")? Dan beide tonen.
+  if (offer && offer.text !== p.last_message) back.push({ key: "aanbieding", label: offer.label, value: offer.text });
+  if (offer) back.push(message);
   if (m.branding.website_url) {
     back.push({ key: "website", label: "WEBSITE", value: m.branding.website_url,
       attributedValue: `<a href="${m.branding.website_url}">Bezoek onze website</a>` });
@@ -161,12 +180,7 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
   }
   // Bewust zonder changeMessage: de kaart verandert elke dag, maar stil.
   if (m.branding.daily_quote) back.push({ key: "quote", label: "QUOTE VAN DE DAG", value: quoteOfTheDay() });
-  back.push({
-    key: "bericht",
-    label: "Laatste bericht",
-    value: p.last_message ?? `Welkom bij ${m.name}!`,
-    changeMessage: "%@",
-  });
+  if (!offer) back.push(message);
   back.push({ key: "spaar", label: "Zo spaart u", value: `${m.stamp_goal} stempels = ${rewardTitle}.` });
   back.push({
     key: "online",
@@ -203,7 +217,10 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
           ? { key: "status", label: "KLAAR OM IN TE WISSELEN", value: c.reward_credits === 1 ? "1 beloning" : `${c.reward_credits} beloningen`, textAlignment: "PKTextAlignmentRight", changeMessage: "Uw beloning wacht op u: %@" }
           : { key: "status", label: "NOG TE SPAREN", value: `${toGo} ${toGo === 1 ? "stempel" : "stempels"}`, textAlignment: "PKTextAlignmentRight" },
       ],
-      auxiliaryFields: [{ key: "beloning", label: "BELONING", value: rewardTitle }],
+      // De aanbieding krijgt de hele regel; de beloning staat dan nog op de achterkant ("Zo spaart u").
+      auxiliaryFields: [offer
+        ? { key: "nieuws", label: offer.label, value: offer.title }
+        : { key: "beloning", label: "BELONING", value: rewardTitle }],
       backFields: back,
     },
   };

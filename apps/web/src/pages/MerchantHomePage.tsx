@@ -74,7 +74,7 @@ export function MerchantHomePage() {
     <StaffProvider merchantId={merchant.id} initialMode={merchant.staff_mode}>
       {viaAdmin && (
         <div className="admin-banner" role="status">
-          U bekijkt <strong>{merchant.name}</strong> als beheerder. <a href="/admin">← Terug naar beheer</a>
+          U bekijkt <strong>{merchant.name}</strong> als beheerder. <a href="/admin?tab=zaken">← Terug naar beheer</a>
         </div>
       )}
       <MerchantShell merchant={merchant} />

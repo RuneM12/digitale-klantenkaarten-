@@ -1,3 +1,5 @@
+import { OfferCard } from "./OfferCard";
+import type { Offer } from "../lib/offer";
 import { useState, type ReactNode } from "react";
 import { BUTTONS, visibleButtons, type ButtonKey, type CustomerPageSettings, type PageBranding } from "../lib/customerPage";
 
@@ -5,13 +7,14 @@ type CardSummary = { stamp_balance: number; stamp_goal: number; reward_credits: 
 
 // Eerste scherm na het scannen: omslagfoto, rond logo, naam, slogan en de knoppen van de zaak.
 // Ook het voorbeeld in het beheer gebruikt dit onderdeel, zodat beide altijd gelijk zijn.
-export function CustomerLanding({ name, isDemo, branding, page, card, onOpen }: {
+export function CustomerLanding({ name, isDemo, branding, page, card, offer, onOpen }: {
   name: string;
   isDemo?: boolean;
   branding: PageBranding;
   page: CustomerPageSettings | undefined;
   /** undefined = nog aan het laden, null = nog geen kaart */
   card: CardSummary | null | undefined;
+  offer?: Offer | null;
   onOpen: (key: ButtonKey) => void;
 }) {
   const color = branding.primary_color ?? "#334155";
@@ -38,6 +41,7 @@ export function CustomerLanding({ name, isDemo, branding, page, card, onOpen }: 
           {branding.tagline && <p>{branding.tagline}</p>}
         </div>
       </header>
+      {offer && <div className="landing-offer"><OfferCard offer={offer} color={color} /></div>}
       <nav className="landing-buttons" aria-label="Wat wilt u doen?">
         {visibleButtons(page, branding).map(({ key, label: own }) => {
           const { label, sub } = text(key, own);
