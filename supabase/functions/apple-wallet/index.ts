@@ -43,7 +43,7 @@ function pkpass(bytes: Uint8Array, updated: Date): Response {
 }
 
 async function passFor(admin: ReturnType<typeof asAdmin>, customerId: string) {
-  const { data } = await admin.from("wallet_passes").select("customer_id, auth_token, last_message, synced_at, created_at")
+  const { data } = await admin.from("wallet_passes").select("customer_id, auth_token, last_message, offer_title, offer_text, offer_until, synced_at, created_at")
     .eq("customer_id", customerId).eq("platform", "apple").maybeSingle();
   return data as (ApplePass & { created_at: string }) | null;
 }

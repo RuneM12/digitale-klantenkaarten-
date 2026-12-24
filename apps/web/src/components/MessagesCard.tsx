@@ -1,19 +1,29 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 import { useStaff } from "../lib/staff";
+import { offerText } from "../lib/offer";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
 
 type Reach = { wallet: number; push: number; sent_today: boolean };
 type Sent = { id: string; title: string; body: string; created_at: string; sent_wallet: number; sent_push: number };
 
 // Een bericht naar alle klanten met een Wallet-kaart of meldingen (bv. een aanbieding).
+// De klant leest de aanbieding in de melding zelf; na een tik staat ze op de kaart en de klantenpagina.
 // Max. 1 per dag: zo blijven de meldingen welkom en binnen de limieten van Google.
+const SHOW_DAYS = [
+  { days: 1, label: "Enkel vandaag" },
+  { days: 3, label: "3 dagen" },
+  { days: 7, label: "1 week" },
+  { days: 14, label: "2 weken" },
+];
+
 export function MessagesCard({ merchant }: { merchant: MerchantInfo }) {
   const staff = useStaff();
   const [reach, setReach] = useState<Reach | null>(null);
   const [sent, setSent] = useState<Sent[]>([]);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [showDays, setShowDays] = useState(3);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
@@ -33,7 +43,7 @@ export function MessagesCard({ merchant }: { merchant: MerchantInfo }) {
     setBusy(true);
     setResult(null);
     const { data, error } = await supabase.functions.invoke("send-message", {
-      body: { merchant_id: merchant.id, title, body, staff_token: staff.session?.token ?? null },
+      body: { merchant_id: merchant.id, title, body, show_days: showDays, staff_token: staff.session?.token ?? null },
     });
     setBusy(false);
     if (error || data?.error) {
@@ -75,6 +85,24 @@ export function MessagesCard({ merchant }: { merchant: MerchantInfo }) {
                       placeholder="bv. Vanaf vrijdag ligt ons kerstbrood in de winkel. Tot dan!"
                       onChange={(e) => setBody(e.target.value)} />
           </label>
+          <label>
+            Hoelang zichtbaar op de kaart?
+            <select value={showDays} onChange={(e) => setShowDays(Number(e.target.value))}>
+              {SHOW_DAYS.map((o) => <option key={o.days} value={o.days}>{o.label}</option>)}
+            </select>
+          </label>
+          {(title.trim() || body.trim()) && (
+            <div className="push-preview" aria-label="Voorbeeld van de melding">
+              <span className="muted small">Zo ongeveer ziet de klant de melding</span>
+              <div className="push-bubble">
+                <strong>{merchant.name}</strong>
+                <span>{offerText(title.trim(), body.trim())}</span>
+              </div>
+              <span className="muted small">
+                Zet het belangrijkste vooraan: op een vergrendeld scherm is soms enkel het begin te lezen.
+              </span>
+            </div>
+          )}
           <button type="submit" disabled={busy || !title.trim() || !body.trim() || total === 0}>
             {busy ? "Bezig met versturen…" : total === 0 ? "Nog geen klanten bereikbaar" : "Bericht versturen"}
           </button>

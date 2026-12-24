@@ -6,6 +6,8 @@ import { StampGrid } from "../components/StampGrid";
 import { TextLogo } from "../components/TextLogo";
 import { CustomerLanding } from "../components/CustomerLanding";
 import { visibleButtons, type ButtonKey, type CustomerPageSettings, type PageBranding } from "../lib/customerPage";
+import { OfferCard } from "../components/OfferCard";
+import type { Offer } from "../lib/offer";
 import { WalletAndNotifications } from "../components/WalletAndNotifications";
 
 type Merchant = {
@@ -39,6 +41,7 @@ export function CustomerPage() {
   const { slug = "" } = useParams();
   const [merchant, setMerchant] = useState<Merchant | null | undefined>(undefined);
   const [card, setCard] = useState<Card | null | undefined>(undefined);
+  const [offer, setOffer] = useState<Offer | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -79,6 +82,7 @@ export function CustomerPage() {
         }
       }
       const loaded = await loadCard();
+      if (loaded) sb.rpc("customer_offer", { p_slug: slug }).then(({ data }) => setOffer(data as Offer | null));
       // Wacht er nog een aanvraag aan de kassa? Dan meteen naar de kaart met het nummer.
       if (firstLoad.current && loaded?.pending_request_id) openScreen("sparen", true);
       firstLoad.current = false;
@@ -147,7 +151,7 @@ export function CustomerPage() {
     return (
       <div className="customer" style={{ background: merchant.branding.accent_color ?? "#f1f5f9" }}>
         <CustomerLanding name={merchant.name} isDemo={merchant.is_demo} branding={merchant.branding} page={page}
-                         card={card} onOpen={openScreen} />
+                         card={card} offer={offer} onOpen={openScreen} />
       </div>
     );
   }
@@ -168,6 +172,7 @@ export function CustomerPage() {
         {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={setCard} />}
         {card && (
           <>
+            {offer && <OfferCard offer={offer} color={color} />}
             <section className="card">
               <h2>Dag {card.first_name}</h2>
               <StampGrid balance={card.stamp_balance} goal={card.stamp_goal} color={color} />

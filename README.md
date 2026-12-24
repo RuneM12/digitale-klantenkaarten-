@@ -49,7 +49,7 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 - Google Wallet: de klant tikt op "Toevoegen aan Google Wallet" en krijgt de stempelkaart van de zaak in zijn Wallet. Na elke stempel past de kaart zich vanzelf aan (database-trigger `customers_wallet_sync` → serverfunctie `wallet-sync`).
 - Webmeldingen: "Meldingen aanzetten" op de klantenpagina. Op een iPhone eerst "Zet op beginscherm" (iOS 16.4 of nieuwer). Het sleutelpaar maakt de serverfunctie zelf aan; het staat in de tabel `push_vapid` en komt nooit in de code.
 - Automatische meldingen: "bijna aan uw beloning" (zodra de klant de drempel haalt) en "gefeliciteerd" (bij een volle kaart). Elke melding vertrekt maar één keer.
-- Bericht naar alle klanten vanuit het Overzicht (eigenaar of beheerder), max. 1 per dag. Gaat via de Wallet-kaart en via webmeldingen.
+- Bericht naar alle klanten vanuit het Overzicht (eigenaar of beheerder), max. 1 per dag. Gaat via de Wallet-kaart en via webmeldingen. De tekst staat in de melding zelf, en daarna op de kaart en bovenaan de klantenpagina zolang de zaak kiest. Zie [0009](docs/decisions/0009-aanbieding-zichtbaar.md).
 - Nodig in Supabase: edge secret `GOOGLE_WALLET_SA_JSON` (sleutel van het Google-serviceaccount) en de rijen `functions_url` en `anon_key` in `private.app_config`.
 - De Google-kaart staat in testmodus tot de publicatierechten aangevraagd zijn in de Pay & Wallet-console.
 
@@ -61,7 +61,7 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 
 **Twee ingangen**: zaakvoerders melden zich aan op `/login`, de platformbeheerder op `/beheer` (donker scherm, daarna 2FA-code en het beheer op `/admin`).
 
-**Beheeroverzicht**: /admin toont per zaak het gebruik (klanten, nieuwe klanten, bezoeken, stempels en beloningen van de laatste 30 dagen, Wallet-kaarten, laatste activiteit) en of de eigenaar al ingelogd is. Per zaak: **Openen** (de beheerder werkt in kassa, klanten en overzicht van die zaak via `/app?zaak=<link>`), **Huisstijl**, **Inloglink** (eenmalige link, 1 uur geldig, edge function `admin-login-link`, die de beheerder zelf doorstuurt) en **Klantenlink**. Alles enkel voor de platformbeheerder met tweestapsverificatie (RPC `admin_overview`).
+**Beheeroverzicht**: /admin heeft vier tabbladen (Recent gebruik, Uw zaken, Apple en Google Wallet, Nieuwe zaak) en toont per zaak het gebruik (klanten, nieuwe klanten, bezoeken, stempels en beloningen van de laatste 30 dagen, Wallet-kaarten, laatste activiteit) en of de eigenaar al ingelogd is. Per zaak: **Openen** (de beheerder werkt in kassa, klanten en overzicht van die zaak via `/app?zaak=<link>`), **Huisstijl**, **Inloglink** (eenmalige link, 1 uur geldig, edge function `admin-login-link`, die de beheerder zelf doorstuurt) en **Klantenlink**. Alles enkel voor de platformbeheerder met tweestapsverificatie (RPC `admin_overview`).
 
 Volgende stap: Apple Wallet (wacht op de activatie van het Apple-ontwikkelaarsaccount).
 

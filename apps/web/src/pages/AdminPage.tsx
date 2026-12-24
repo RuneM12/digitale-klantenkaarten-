@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Navigate } from "react-router-dom";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { signOut, useAuth } from "../lib/auth";
 import { MfaGate } from "../components/MfaGate";
@@ -64,6 +64,15 @@ type OverviewRow = {
   members: Member[];
 };
 
+// Tabblad in de link als ?tab=…, zodat vernieuwen en de terugknop op dezelfde plek uitkomen.
+type Tab = "gebruik" | "zaken" | "wallet" | "nieuw";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "gebruik", label: "Recent gebruik" },
+  { id: "zaken", label: "Uw zaken" },
+  { id: "wallet", label: "Apple en Google Wallet" },
+  { id: "nieuw", label: "Nieuwe zaak" },
+];
+
 const APP_ORIGIN = typeof window !== "undefined" ? window.location.origin : "";
 
 function ago(iso: string | null) {
@@ -89,6 +98,8 @@ function OwnerStatus({ members }: { members: Member[] }) {
 
 function AdminDashboard() {
   const { session } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find((t) => t.id === params.get("tab"))?.id ?? "gebruik";
   const [rows, setRows] = useState<OverviewRow[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -99,9 +110,9 @@ function AdminDashboard() {
   const [isDemo, setIsDemo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ row: OverviewRow; screen: "huisstijl" | "klantenpagina" } | null>(null);
-  const editorRef = useRef<HTMLDivElement>(null);
   const [showDemo, setShowDemo] = useState(true);
   const [loginLink, setLoginLink] = useState<{ merchant: string; email: string; link: string } | null>(null);
   const [linkBusy, setLinkBusy] = useState<string | null>(null);
@@ -118,10 +129,14 @@ function AdminDashboard() {
     load();
   }, [load]);
 
-  // Het scherm opent bovenaan: ernaartoe schuiven als de lijst lang is
+  // Een ander tabblad of scherm begint altijd bovenaan
   useEffect(() => {
-    if (editing) editorRef.current?.scrollIntoView({ block: "start" });
-  }, [editing]);
+    window.scrollTo(0, 0);
+  }, [tab, editing]);
+
+  function openTab(id: Tab) {
+    setParams({ tab: id });
+  }
 
   const visible = (rows ?? []).filter((r) => showDemo || !r.is_demo);
   const totals = visible.reduce(
@@ -148,6 +163,7 @@ function AdminDashboard() {
   async function makeLoginLink(r: OverviewRow) {
     setLinkBusy(r.id);
     setLoginLink(null);
+    setLinkError(null);
     const { data, error } = await supabase.functions.invoke("admin-login-link", { body: { merchant_id: r.id } });
     setLinkBusy(null);
     if (error || !data?.link) {
@@ -158,11 +174,9 @@ function AdminDashboard() {
       } catch {
         /* standaardmelding */
       }
-      setLoginLink(null);
-      setError(message);
+      setLinkError(message);
       return;
     }
-    setError(null);
     setLoginLink({ merchant: r.name, email: data.email, link: data.link });
   }
 
@@ -205,133 +219,178 @@ function AdminDashboard() {
     load();
   }
 
+  const demoToggle = (
+    <label className="row small">
+      <input type="checkbox" checked={showDemo} onChange={(e) => setShowDemo(e.target.checked)} />
+      Demozaken tonen
+    </label>
+  );
+
   return (
     <div className="page">
       <header className="topbar" style={{ background: "#1f2937" }}>
-        <strong>Beheer – al uw zaken</strong>
+        <strong>Beheer</strong>
+        <nav className="tabs" aria-label="Onderdelen">
+          {TABS.map((t) => (
+            <button key={t.id} className={tab === t.id ? "tab active" : "tab"} aria-current={tab === t.id ? "page" : undefined}
+                    onClick={() => openTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </nav>
         <div className="topbar-right">
           <span className="who">{session?.user.email}</span>
           <button className="secondary small" onClick={() => signOut()}>Afmelden</button>
         </div>
       </header>
 
-      {editing && (
-        <div className="content" ref={editorRef}>
-          {editing.screen === "klantenpagina" ? (
+      <main className="content">
+        {loadError && <p className="notice error" role="alert">{loadError}</p>}
+
+        {tab === "gebruik" && (
+          <section>
+            <div className="row-between tab-head">
+              <h2>Gebruik, laatste 30 dagen</h2>
+              {demoToggle}
+            </div>
+            <div className="kpi-row">
+              <div className="kpi"><div className="kpi-value">{visible.length}</div><div className="kpi-label">Zaken</div></div>
+              <div className="kpi"><div className="kpi-value">{totals.customers}</div><div className="kpi-label">Klanten in totaal</div></div>
+              <div className="kpi"><div className="kpi-value">{totals.newCustomers}</div><div className="kpi-label">Nieuwe klanten</div></div>
+              <div className="kpi"><div className="kpi-value">{totals.visits}</div><div className="kpi-label">Bezoeken</div></div>
+              <div className="kpi"><div className="kpi-value">{totals.stamps}</div><div className="kpi-label">Stempels gegeven</div></div>
+              <div className="kpi"><div className="kpi-value">{totals.wallet}</div><div className="kpi-label">Wallet-kaarten</div></div>
+            </div>
+            <div className="card">
+              {rows === null ? (
+                <p className="muted">Laden…</p>
+              ) : (
+                <div style={{ overflowX: "auto" }}>
+                  <table className="overview-table">
+                    <thead>
+                      <tr>
+                        <th>Zaak</th>
+                        <th className="num">Klanten</th>
+                        <th className="num">Nieuw</th>
+                        <th className="num">Bezoeken</th>
+                        <th className="num">Beloningen</th>
+                        <th className="num">Wallet</th>
+                        <th>Laatste activiteit</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visible.map((r) => (
+                        <tr key={r.id}>
+                          <td><strong>{r.name}</strong> {r.is_demo && <span className="badge dark">demo</span>}</td>
+                          <td className="num">{r.customers}</td>
+                          <td className="num">{r.new_customers_30d}</td>
+                          <td className="num">{r.visits_30d}</td>
+                          <td className="num">{r.redemptions_30d}</td>
+                          <td className="num">{r.wallet_cards}</td>
+                          <td>{ago(r.last_activity)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <p className="muted small">Klanten en Wallet zijn totalen. Nieuw, Bezoeken en Beloningen tellen de laatste 30 dagen.</p>
+            </div>
+          </section>
+        )}
+
+        {/* Blijft geladen, zodat een open scherm zijn wijzigingen houdt als u even van tabblad wisselt */}
+        <div hidden={tab !== "zaken"}>
+          {editing?.screen === "klantenpagina" ? (
             <CustomerPageEditor key={editing.row.id} merchant={editing.row} onClose={() => { setEditing(null); load(); }} />
-          ) : (
+          ) : editing ? (
             <BrandingEditor key={editing.row.id} merchant={editing.row} onClose={() => { setEditing(null); load(); }} />
+          ) : (
+            <section className="card">
+              <div className="row-between tab-head">
+                <h2>Uw zaken ({visible.length})</h2>
+                {demoToggle}
+              </div>
+              {linkError && <p className="error" role="alert">{linkError}</p>}
+              {loginLink && (
+                <div className="link-box" role="status">
+                  <p style={{ marginTop: 0 }}>
+                    <strong>Inloglink voor {loginLink.merchant}</strong> ({loginLink.email}). Werkt één keer, één uur lang.
+                    Open hem niet zelf: dan bent u in deze browser ingelogd als de klant.
+                  </p>
+                  <input readOnly value={loginLink.link} onFocus={(e) => e.currentTarget.select()} aria-label="Inloglink" />
+                  <div className="overview-actions" style={{ marginTop: "0.5rem" }}>
+                    <button className="small" onClick={() => copy(loginLink.link, "login")}>
+                      {copied === "login" ? "Gekopieerd" : "Kopieer link"}
+                    </button>
+                    <a className="button secondary small" href={mailto(loginLink)}>Mail openen</a>
+                    <button className="secondary small" onClick={() => setLoginLink(null)}>Sluiten</button>
+                  </div>
+                </div>
+              )}
+              {rows === null ? (
+                <p className="muted">Laden…</p>
+              ) : (
+                <ul className="merchant-list">
+                  {visible.map((r) => (
+                    <li key={r.id}>
+                      <div className="merchant-who">
+                        <div>
+                          <strong>{r.name}</strong> {r.is_demo && <span className="badge dark">demo</span>}
+                          {r.pending_requests > 0 && <span className="pill">{r.pending_requests} wachtend</span>}
+                        </div>
+                        <OwnerStatus members={r.members} />
+                      </div>
+                      <div className="overview-actions">
+                        <a className="button small" href={`/app?zaak=${encodeURIComponent(r.slug)}`}>Openen</a>
+                        <button className="secondary small" onClick={() => setEditing({ row: r, screen: "klantenpagina" })}>
+                          Klantenpagina
+                        </button>
+                        <button className="secondary small" onClick={() => setEditing({ row: r, screen: "huisstijl" })}>Huisstijl</button>
+                        <button className="secondary small" disabled={linkBusy === r.id || !r.members.length}
+                                onClick={() => makeLoginLink(r)}>
+                          {linkBusy === r.id ? "Bezig…" : "Inloglink"}
+                        </button>
+                        <button className="secondary small" onClick={() => copy(`${APP_ORIGIN}/s/${r.slug}`, `s-${r.id}`)}
+                                title={`${APP_ORIGIN}/s/${r.slug}`}>
+                          {copied === `s-${r.id}` ? "Gekopieerd" : "Klantenlink"}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="muted small">
+                Zaakvoerders melden zich altijd aan op{" "}
+                <code>{APP_ORIGIN}/login</code>{" "}
+                <button className="link small" onClick={() => copy(`${APP_ORIGIN}/login`, "loginpage")}>
+                  {copied === "loginpage" ? "gekopieerd" : "kopieer"}
+                </button>
+                . Lukt dat niet (uitnodiging verlopen, wachtwoord kwijt), stuur dan een inloglink.
+              </p>
+            </section>
           )}
         </div>
-      )}
 
-      <main className="content">
-        <section>
-          <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
-            <h2 style={{ margin: "0 0 0.75rem" }}>Gebruik, laatste 30 dagen</h2>
-            <label className="row small">
-              <input type="checkbox" checked={showDemo} onChange={(e) => setShowDemo(e.target.checked)} />
-              Demozaken meetellen
-            </label>
-          </div>
-          <div className="kpi-row">
-            <div className="kpi"><div className="kpi-value">{visible.length}</div><div className="kpi-label">Zaken</div></div>
-            <div className="kpi"><div className="kpi-value">{totals.customers}</div><div className="kpi-label">Klanten in totaal</div></div>
-            <div className="kpi"><div className="kpi-value">{totals.newCustomers}</div><div className="kpi-label">Nieuwe klanten</div></div>
-            <div className="kpi"><div className="kpi-value">{totals.visits}</div><div className="kpi-label">Bezoeken</div></div>
-            <div className="kpi"><div className="kpi-value">{totals.stamps}</div><div className="kpi-label">Stempels gegeven</div></div>
-            <div className="kpi"><div className="kpi-value">{totals.wallet}</div><div className="kpi-label">Wallet-kaarten</div></div>
-          </div>
-        </section>
-
-        <section className="card">
-          <h2>Uw zaken ({visible.length})</h2>
-          {loadError && <p className="error" role="alert">{loadError}</p>}
-          {error && !busy && <p className="error" role="alert">{error}</p>}
-          {loginLink && (
-            <div className="link-box" role="status">
-              <p style={{ marginTop: 0 }}>
-                <strong>Inloglink voor {loginLink.merchant}</strong> ({loginLink.email}). Werkt één keer, één uur lang.
-                Open hem niet zelf: dan bent u in deze browser ingelogd als de klant.
+        {tab === "wallet" && (
+          <>
+            <AppleWalletSetup />
+            <section className="card">
+              <h2>Google Wallet</h2>
+              <p style={{ margin: 0 }}>
+                Hier hoeft u niets in te stellen: de koppeling met Google zit in de server en geldt voor al uw zaken.
+                Kleuren en logo van de kaart past u per zaak aan via <strong>Uw zaken</strong> → <strong>Huisstijl</strong>.
               </p>
-              <input readOnly value={loginLink.link} onFocus={(e) => e.currentTarget.select()} aria-label="Inloglink" />
-              <div className="overview-actions" style={{ marginTop: "0.5rem" }}>
-                <button className="small" onClick={() => copy(loginLink.link, "login")}>
-                  {copied === "login" ? "Gekopieerd" : "Kopieer link"}
-                </button>
-                <a className="button secondary small" href={mailto(loginLink)}>Mail openen</a>
-                <button className="secondary small" onClick={() => setLoginLink(null)}>Sluiten</button>
-              </div>
-            </div>
-          )}
-          {rows === null ? (
-            <p className="muted">Laden…</p>
-          ) : (
-            <div style={{ overflowX: "auto" }}>
-              <table className="overview-table">
-                <thead>
-                  <tr>
-                    <th>Zaak</th>
-                    <th className="num">Klanten</th>
-                    <th className="num">Nieuw</th>
-                    <th className="num">Bezoeken</th>
-                    <th className="num">Beloningen</th>
-                    <th className="num">Wallet</th>
-                    <th>Laatste activiteit</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((r) => (
-                    <tr key={r.id}>
-                      <td>
-                        <strong>{r.name}</strong> {r.is_demo && <span className="badge dark">demo</span>}
-                        {r.pending_requests > 0 && <span className="badge">{r.pending_requests} wachtend</span>}
-                        <br />
-                        <OwnerStatus members={r.members} />
-                      </td>
-                      <td className="num">{r.customers}</td>
-                      <td className="num">{r.new_customers_30d}</td>
-                      <td className="num">{r.visits_30d}</td>
-                      <td className="num">{r.redemptions_30d}</td>
-                      <td className="num">{r.wallet_cards}</td>
-                      <td>{ago(r.last_activity)}</td>
-                      <td>
-                        <div className="overview-actions">
-                          <a className="button small" href={`/app?zaak=${encodeURIComponent(r.slug)}`}>Openen</a>
-                          <button className="secondary small" onClick={() => setEditing({ row: r, screen: "klantenpagina" })}>
-                            Klantenpagina
-                          </button>
-                          <button className="secondary small" onClick={() => setEditing({ row: r, screen: "huisstijl" })}>Huisstijl</button>
-                          <button className="secondary small" disabled={linkBusy === r.id || !r.members.length}
-                                  onClick={() => makeLoginLink(r)}>
-                            {linkBusy === r.id ? "Bezig…" : "Inloglink"}
-                          </button>
-                          <button className="secondary small" onClick={() => copy(`${APP_ORIGIN}/s/${r.slug}`, `s-${r.id}`)}
-                                  title={`${APP_ORIGIN}/s/${r.slug}`}>
-                            {copied === `s-${r.id}` ? "Gekopieerd" : "Klantenlink"}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <p className="muted small">
-            Nieuw en Bezoeken tellen de laatste 30 dagen. Zaakvoerders melden zich altijd aan op{" "}
-            <code>{APP_ORIGIN}/login</code>{" "}
-            <button className="link small" onClick={() => copy(`${APP_ORIGIN}/login`, "loginpage")}>
-              {copied === "loginpage" ? "gekopieerd" : "kopieer"}
-            </button>
-            . Lukt dat niet (uitnodiging verlopen, wachtwoord kwijt), stuur dan een inloglink.
-          </p>
-        </section>
+              <p className="muted small">
+                Uw Google-account voor de kaarten beheert u in de{" "}
+                <a href="https://pay.google.com/business/console" target="_blank" rel="noreferrer">Google Pay &amp; Wallet Console</a>.
+              </p>
+            </section>
+          </>
+        )}
 
-        <AppleWalletSetup />
-
-        <section className="card narrow-left">
+        {/* Blijft geladen, zodat een half ingevuld formulier niet verloren gaat */}
+        <section className="card narrow-left" hidden={tab !== "nieuw"}>
           <h2>Nieuwe zaak toevoegen</h2>
           <form onSubmit={onCreate} className="stack">
             <label>
@@ -364,7 +423,11 @@ function AdminDashboard() {
               Demozaak (enkel om te pitchen)
             </label>
             {error && <p className="error" role="alert">{error}</p>}
-            {info && <p className="info" role="status">{info}</p>}
+            {info && (
+              <div className="notice success" role="status">
+                {info} <button type="button" className="link" onClick={() => openTab("zaken")}>Naar uw zaken</button>
+              </div>
+            )}
             <button type="submit" disabled={busy}>{busy ? "Bezig…" : "Aanmaken en uitnodigen"}</button>
           </form>
         </section>
