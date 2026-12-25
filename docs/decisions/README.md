@@ -13,3 +13,4 @@ Elke beslissing krijgt een kort bestand: wat we kozen, waarom, en wat het altern
 | [0007](0007-medewerkers-met-pincode.md) | Medewerkers met pincode (optie), correcties met reden | aanvaard |
 | [0008](0008-klantenpagina-instelbaar.md) | Klantenpagina per zaak instelbaar, anonieme feedback | aanvaard |
 | [0009](0009-aanbieding-zichtbaar.md) | De aanbieding zichtbaar in en na de melding | voorgesteld |
+| [0010](0010-melding-nieuwe-aanvraag.md) | Melding aan de zaak bij elke nieuwe aanvraag | voorgesteld |

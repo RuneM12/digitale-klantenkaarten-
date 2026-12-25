@@ -258,6 +258,8 @@ button.danger { background: #b91c1c; }
 .push-on { padding: 0.5rem 0; }
 .ios-tip { background: #f8fafc; border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.9rem; }
 .ios-tip ol { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+.request-push { margin: 0.75rem 0; }
+.request-push-off { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; background: #e0f2fe; color: #0c4a6e; border-radius: 10px; padding: 0.75rem 1rem; }
 .sent-message { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.55rem 0.25rem; }
 
 .wallet-card > * { margin: 0; }
