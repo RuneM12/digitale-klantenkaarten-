@@ -116,6 +116,9 @@ function AdminDashboard() {
   const [showDemo, setShowDemo] = useState(true);
   const [loginLink, setLoginLink] = useState<{ merchant: string; email: string; link: string } | null>(null);
   const [linkBusy, setLinkBusy] = useState<string | null>(null);
+  // Zaken met "Melding bij nieuwe aanvraag" aan (null = nog niet geladen)
+  const [requestPush, setRequestPush] = useState<Set<string> | null>(null);
+  const [pushBusy, setPushBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -123,6 +126,8 @@ function AdminDashboard() {
     if (error) return setLoadError("Overzicht laden mislukt.");
     setLoadError(null);
     setRows((data ?? []) as OverviewRow[]);
+    const { data: on, error: pushError } = await supabase.from("merchants").select("id").eq("request_push", true);
+    if (!pushError) setRequestPush(new Set(on.map((m) => m.id as string)));
   }, []);
 
   useEffect(() => {
@@ -178,6 +183,20 @@ function AdminDashboard() {
       return;
     }
     setLoginLink({ merchant: r.name, email: data.email, link: data.link });
+  }
+
+  async function toggleRequestPush(r: OverviewRow, enabled: boolean) {
+    setPushBusy(r.id);
+    setLinkError(null);
+    const { error } = await supabase.rpc("admin_set_request_push", { p_merchant_id: r.id, p_enabled: enabled });
+    setPushBusy(null);
+    if (error) return setLinkError(`Instelling voor ${r.name} bewaren mislukt.`);
+    setRequestPush((old) => {
+      const next = new Set(old);
+      if (enabled) next.add(r.id);
+      else next.delete(r.id);
+      return next;
+    });
   }
 
   function mailto(l: { merchant: string; email: string; link: string }) {
@@ -340,6 +359,13 @@ function AdminDashboard() {
                           {r.pending_requests > 0 && <span className="pill">{r.pending_requests} wachtend</span>}
                         </div>
                         <OwnerStatus members={r.members} />
+                        {requestPush && (
+                          <label className="row small merchant-option">
+                            <input type="checkbox" checked={requestPush.has(r.id)} disabled={pushBusy === r.id}
+                                   onChange={(e) => toggleRequestPush(r, e.target.checked)} />
+                            Melding bij nieuwe aanvraag
+                          </label>
+                        )}
                       </div>
                       <div className="overview-actions">
                         <a className="button small" href={`/app?zaak=${encodeURIComponent(r.slug)}`}>Openen</a>
@@ -360,6 +386,10 @@ function AdminDashboard() {
                   ))}
                 </ul>
               )}
+              <p className="muted small">
+                <strong>Melding bij nieuwe aanvraag:</strong> vinkt u dit aan, dan verschijnt in de kassa van die zaak een knop
+                om meldingen aan te zetten. De zaakvoerder doet dat één keer per toestel.
+              </p>
               <p className="muted small">
                 Zaakvoerders melden zich altijd aan op{" "}
                 <code>{APP_ORIGIN}/login</code>{" "}

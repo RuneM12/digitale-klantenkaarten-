@@ -18,6 +18,8 @@ export type MerchantInfo = {
   branding: { primary_color?: string; tagline?: string; logo_url?: string };
   stamp_goal: number;
   staff_mode: boolean;
+  /** mag deze zaak meldingen krijgen bij een nieuwe aanvraag? (instelling van de platformbeheerder) */
+  request_push: boolean;
 };
 
 type Tab = "kassa" | "overzicht" | "klanten" | "logboek" | "medewerkers" | "qr";
@@ -47,7 +49,7 @@ export function MerchantHomePage() {
 
       const { data, error } = await supabase
         .from("merchants")
-        .select("id, slug, name, is_demo, branding, stamp_goal, staff_mode")
+        .select("id, slug, name, is_demo, branding, stamp_goal, staff_mode, request_push")
         .eq("slug", slug)
         .maybeSingle();
       if (error || !data) {

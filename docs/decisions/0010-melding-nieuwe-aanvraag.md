@@ -8,6 +8,7 @@ De kassa toonde nieuwe aanvragen enkel zolang de pagina open stond. Wie iets and
 
 **Beslissing**
 
+- Optie per zaak, standaard uit. Enkel de platformbeheerder zet ze aan of uit, in /admin → Uw zaken (`merchants.request_push`). Staat ze uit, dan is de knop in de kassa weg en vertrekt er niets, ook niet naar toestellen die al aangemeld waren.
 - Webmeldingen via de browser, zonder app. De zaak zet ze per toestel één keer aan in de kassa. De browser vraagt daarvoor verplicht toestemming; vanzelf aanzetten kan niet.
 - De melding toont enkel het volgnummer, de voornaam en de zaak. Een tik opent de kassa.
 - Elke aanvraag geeft één melding per toestel. Na 10 minuten vervalt ze, net als de aanvraag.

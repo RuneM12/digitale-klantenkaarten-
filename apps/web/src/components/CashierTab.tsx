@@ -111,7 +111,7 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
           <h2>Wachtrij</h2>
           <span className={live ? "live on" : "live"}>{live ? "● live" : "○ verbinden…"}</span>
         </div>
-        <RequestNotifications merchantId={merchant.id} />
+        {merchant.request_push && <RequestNotifications merchantId={merchant.id} />}
         {queue.length === 0 ? (
           <p className="muted">Geen aanvragen. Zodra een klant het bordje scant en een stempel aanvraagt, verschijnt hij hier.</p>
         ) : (

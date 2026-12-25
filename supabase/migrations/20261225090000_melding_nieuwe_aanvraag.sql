@@ -1,6 +1,8 @@
 -- =====================================================================
 -- Melding aan de zaak bij elke nieuwe stempelaanvraag (zie 0010)
 --
+-- * merchants.request_push: optie per zaak, standaard uit. Enkel de
+--   platformbeheerder zet ze aan of uit (admin_set_request_push).
 -- * merchant_push_subscriptions: toestellen (kassacomputer, gsm van de
 --   zaakvoerder) die een melding willen bij een nieuwe aanvraag.
 -- * Trigger: een nieuwe aanvraag roept de serverfunctie request-push aan.
@@ -10,6 +12,27 @@
 -- Toestel- en sleutelgegevens zijn enkel voor de serverfuncties:
 -- RLS aan, geen policies, geen rechten voor de browser.
 -- =====================================================================
+
+-- De browser krijgt geen update-recht op deze kolom: wijzigen kan enkel via de functie hieronder.
+alter table public.merchants add column request_push boolean not null default false;
+comment on column public.merchants.request_push is 'Mag de zaak meldingen krijgen bij een nieuwe aanvraag? Enkel de platformbeheerder wijzigt dit.';
+
+create or replace function public.admin_set_request_push(p_merchant_id uuid, p_enabled boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not private.is_platform_admin() then
+    raise exception 'Enkel voor de beheerder met tweestapsverificatie' using errcode = '42501';
+  end if;
+  update public.merchants set request_push = coalesce(p_enabled, false) where id = p_merchant_id;
+  if not found then raise exception 'Onbekende zaak' using errcode = 'P0002'; end if;
+end;
+$$;
+revoke all on function public.admin_set_request_push(uuid, boolean) from public, anon;
+grant execute on function public.admin_set_request_push(uuid, boolean) to authenticated;
 
 create table public.merchant_push_subscriptions (
   id          uuid primary key default gen_random_uuid(),
@@ -45,6 +68,9 @@ as $$
 begin
   if not private.can_access_merchant(p_merchant_id) then
     raise exception 'Geen toegang' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.merchants where id = p_merchant_id and request_push) then
+    raise exception 'Meldingen staan niet aan voor deze zaak' using errcode = '42501';
   end if;
   if coalesce(p_endpoint, '') !~ '^https://' or char_length(p_endpoint) > 1000
      or char_length(coalesce(p_p256dh, '')) not between 20 and 200
@@ -92,7 +118,7 @@ grant execute on function public.merchant_push_unsubscribe(text, uuid) to authen
 -- ---------------------------------------------------------------------
 -- Functie voor de serverfunctie request-push
 -- ---------------------------------------------------------------------
--- Null als er niets te melden is: al gemeld, al behandeld of verlopen.
+-- Null als er niets te melden is: optie uit, al gemeld, al behandeld of verlopen.
 -- Wie geen toegang meer heeft tot de zaak, krijgt ook geen melding meer.
 create or replace function public.claim_request_push(p_request_id uuid)
 returns jsonb
@@ -106,6 +132,7 @@ begin
   update public.scan_requests set notified_at = now()
    where id = p_request_id and notified_at is null and status = 'pending'
      and created_at > now() - interval '10 minutes'
+     and exists (select 1 from public.merchants m where m.id = merchant_id and m.request_push)
   returning * into v_request;
   if not found then return null; end if;
 
@@ -140,6 +167,7 @@ declare
   v_key text;
 begin
   if new.status <> 'pending'
+     or not exists (select 1 from public.merchants where id = new.merchant_id and request_push)
      or not exists (select 1 from public.merchant_push_subscriptions where merchant_id = new.merchant_id) then
     return new;
   end if;

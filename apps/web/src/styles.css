@@ -388,6 +388,7 @@ button.back-button { position: absolute; top: 0.6rem; left: 0.75rem; background:
 .merchant-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem 1rem;
   padding: 0.85rem 0; border-top: 1px solid #eee; }
 .merchant-who { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.merchant-option { margin-top: 0.35rem; width: fit-content; cursor: pointer; }
 .merchant-who .badge, .merchant-who .pill { margin: 0 0 0 0.35rem; }
 
 /* ---------- Aanbieding van de zaak ---------- */

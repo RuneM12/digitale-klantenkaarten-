@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(17);
+select plan(24);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000012a1', 'eigenaar-a@test.be'),
@@ -25,6 +25,26 @@ begin
   perform set_config('role', 'authenticated', true);
 end;
 $$;
+
+-- De optie staat standaard uit, en enkel de platformbeheerder zet ze aan
+select is((select count(*)::int from public.merchants where request_push), 0, 'standaard uit voor elke zaak');
+select pg_temp.login_als('00000000-0000-0000-0000-0000000012a1');
+select throws_ok($$select public.merchant_push_subscribe('12000000-0000-0000-0000-00000000000a',
+  'https://push.test/a', 'sleutel-van-minstens-20-tekens', 'geheim-123')$$, '42501',
+  'Meldingen staan niet aan voor deze zaak', 'geen meldingen zolang de optie uit staat');
+select throws_ok($$select public.admin_set_request_push('12000000-0000-0000-0000-00000000000a', true)$$, '42501', null,
+  'eigenaar zet de optie niet zelf aan');
+select throws_ok($$update public.merchants set request_push = true$$, '42501', null, 'ook niet rechtstreeks in de tabel');
+reset role;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000012f1', 'beheer@test.be');
+insert into public.platform_admins (user_id) values ('00000000-0000-0000-0000-0000000012f1');
+select pg_temp.login_als('00000000-0000-0000-0000-0000000012f1');
+select throws_ok($$select public.admin_set_request_push('12000000-0000-0000-0000-00000000000a', true)$$, '42501', null,
+  'beheerder zonder tweestapsverificatie wordt geweigerd');
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-0000000012f1","role":"authenticated","aal":"aal2"}', true);
+select lives_ok($$select public.admin_set_request_push('12000000-0000-0000-0000-00000000000a', true)$$, 'beheerder zet de optie aan');
+reset role;
 
 -- Eigenaar A zet meldingen aan
 select pg_temp.login_als('00000000-0000-0000-0000-0000000012a1');
@@ -62,6 +82,13 @@ insert into public.scan_requests (id, merchant_id, customer_id, created_at) valu
   ('12000000-0000-0000-0000-0000000000d2', '12000000-0000-0000-0000-00000000000a', '12000000-0000-0000-0000-0000000000c1',
    now() - interval '11 minutes');
 select is(public.claim_request_push('12000000-0000-0000-0000-0000000000d2'), null, 'verlopen aanvraag geeft geen melding');
+
+-- Optie weer uit: geen melding, ook niet voor toestellen die ze al aangezet hadden
+update public.merchants set request_push = false where id = '12000000-0000-0000-0000-00000000000a';
+insert into public.scan_requests (id, merchant_id, customer_id) values
+  ('12000000-0000-0000-0000-0000000000d4', '12000000-0000-0000-0000-00000000000a', '12000000-0000-0000-0000-0000000000c1');
+select is(public.claim_request_push('12000000-0000-0000-0000-0000000000d4'), null, 'optie uit = geen melding');
+update public.merchants set request_push = true where id = '12000000-0000-0000-0000-00000000000a';
 
 -- Geen toegang meer tot de zaak = geen melding meer
 delete from public.merchant_members where user_id = '00000000-0000-0000-0000-0000000012a1';
