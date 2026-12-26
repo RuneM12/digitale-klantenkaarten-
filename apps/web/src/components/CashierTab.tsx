@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { useStaff } from "../lib/staff";
+import { closeRequestNotifications } from "../lib/push";
+import { RequestNotifications } from "./RequestNotifications";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
 
 type QueueItem = {
@@ -46,7 +48,7 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
 
   const loadQueue = useCallback(async () => {
     const since = new Date(Date.now() - EXPIRY_MS).toISOString();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("scan_requests")
       .select("id, created_at, number, customer:customers(id, first_name, last_name, stamp_balance, reward_credits)")
       .eq("merchant_id", merchant.id)
@@ -58,6 +60,8 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
     if (known.current && items.some((i) => !known.current!.has(i.id))) beep();
     known.current = new Set(items.map((i) => i.id));
     setQueue(items);
+    // Behandelde of verlopen aanvragen: hun melding op dit toestel weghalen
+    if (!error) closeRequestNotifications(known.current);
   }, [merchant.id]);
 
   useEffect(() => {
@@ -107,6 +111,7 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
           <h2>Wachtrij</h2>
           <span className={live ? "live on" : "live"}>{live ? "● live" : "○ verbinden…"}</span>
         </div>
+        {merchant.request_push && <RequestNotifications merchantId={merchant.id} />}
         {queue.length === 0 ? (
           <p className="muted">Geen aanvragen. Zodra een klant het bordje scant en een stempel aanvraagt, verschijnt hij hier.</p>
         ) : (

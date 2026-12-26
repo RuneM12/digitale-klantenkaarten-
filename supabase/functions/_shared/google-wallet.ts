@@ -2,10 +2,12 @@
 // De sleutel staat als geheim GOOGLE_WALLET_SA_JSON in Supabase (nooit in de code).
 // Zie https://developers.google.com/wallet/retail/loyalty-cards
 
+import { APP_URL } from "./app-url.ts";
 import { quoteOfTheDay } from "./quotes.ts";
 
+export { APP_URL };
+
 export const ISSUER_ID = Deno.env.get("GOOGLE_WALLET_ISSUER_ID") ?? "3388000000023259651";
-export const APP_URL = Deno.env.get("APP_URL") ?? "https://digitale-klantenkaarten.pages.dev";
 const API = "https://walletobjects.googleapis.com/walletobjects/v1";
 
 type ServiceAccount = { client_email: string; private_key: string; token_uri: string };

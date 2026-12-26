@@ -1,23 +1,9 @@
 import { useEffect, useState } from "react";
 import { customerClient as sb, errorText } from "../lib/supabase";
+import { base64UrlToBytes, isIOS, isStandalone, pushSupported } from "../lib/push";
 
 // Op de klantenpagina: de kaart in Google of Apple Wallet zetten en webmeldingen aanzetten.
 // Beide zijn een keuze van de klant (toestemming per kanaal).
-
-const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
-const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && typeof document !== "undefined" && "ontouchend" in document);
-const isStandalone = typeof window !== "undefined"
-  && (window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true);
-const pushSupported = typeof window !== "undefined"
-  && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-
-function base64UrlToBytes(s: string): Uint8Array<ArrayBuffer> {
-  const pad = "=".repeat((4 - (s.length % 4)) % 4);
-  const raw = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  const out = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
 
 type PushState = "unknown" | "off" | "on" | "blocked" | "busy";
 

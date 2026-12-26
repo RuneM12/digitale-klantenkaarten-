@@ -18,6 +18,8 @@ export type MerchantInfo = {
   branding: { primary_color?: string; tagline?: string; logo_url?: string };
   stamp_goal: number;
   staff_mode: boolean;
+  /** mag deze zaak meldingen krijgen bij een nieuwe aanvraag? (instelling van de platformbeheerder) */
+  request_push: boolean;
 };
 
 type Tab = "kassa" | "overzicht" | "klanten" | "logboek" | "medewerkers" | "qr";
@@ -47,7 +49,7 @@ export function MerchantHomePage() {
 
       const { data, error } = await supabase
         .from("merchants")
-        .select("id, slug, name, is_demo, branding, stamp_goal, staff_mode")
+        .select("id, slug, name, is_demo, branding, stamp_goal, staff_mode, request_push")
         .eq("slug", slug)
         .maybeSingle();
       if (error || !data) {
@@ -86,6 +88,26 @@ function MerchantShell({ merchant }: { merchant: MerchantInfo }) {
   const { session } = useAuth();
   const staff = useStaff();
   const [tab, setTab] = useState<Tab>("kassa");
+
+  // Tik op een melding terwijl de app al open staat: naar de kassa
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (e: MessageEvent) => { if (e.data?.type === "open-kassa") setTab("kassa"); };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    navigator.serviceWorker.startMessages();
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, []);
+
+  // Op het beginscherm krijgt de handelaarsapp een eigen naam en opent ze meteen de kassa
+  useEffect(() => {
+    const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    const title = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]');
+    if (!manifest || !title) return;
+    const old = [manifest.href, title.content];
+    manifest.href = "/manifest-kassa.webmanifest";
+    title.content = "Kassa";
+    return () => { [manifest.href, title.content] = old; };
+  }, []);
 
   const color = merchant.branding.primary_color ?? "#334155";
 
