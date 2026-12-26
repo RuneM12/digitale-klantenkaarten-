@@ -126,6 +126,15 @@ export function cardState(m: Merchant, c: Customer) {
         : `Nog ${toGo} ${toGo === 1 ? "stempel" : "stempels"} tot uw beloning.`,
     }, ...(m.branding.daily_quote ? [{ id: "quote", header: "Quote van de dag", body: quoteOfTheDay() }] : [])],
     linksModuleData: cardLinks(m),
+    ...(m.branding.website_url ? { appLinkData: websiteButton(m.branding.website_url) } : {}),
+  };
+}
+
+/** Knop naar de website op de voorkant van de kaart. */
+function websiteButton(url: string) {
+  return {
+    webAppLinkInfo: { appTarget: { targetUri: { uri: url, description: "Bezoek onze website" } } },
+    displayText: { defaultValue: { language: "nl-BE", value: "Bezoek onze website" } },
   };
 }
 
@@ -187,7 +196,9 @@ export async function saveUrl(m: Merchant, c: Customer, origin: string): Promise
 
 /** Werkt het saldo op de kaart bij. Geeft false als de klant de kaart (nog) niet bewaarde. */
 export async function updateObject(m: Merchant, c: Customer): Promise<boolean> {
-  const res = await walletApi("PATCH", `/loyaltyObject/${encodeURIComponent(objectId(c))}`, cardState(m, c));
+  // Zonder website: null, zodat een oude knop van de kaart verdwijnt.
+  const res = await walletApi("PATCH", `/loyaltyObject/${encodeURIComponent(objectId(c))}`,
+    { appLinkData: null, ...cardState(m, c) });
   if (res.status === 404) return false;
   if (!res.ok) throw new Error(`Kaart bijwerken mislukt (${res.status}): ${(await res.text()).slice(0, 200)}`);
   return true;

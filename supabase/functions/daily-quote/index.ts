@@ -2,11 +2,14 @@
 // de optie uitzette. De database roept dit elke ochtend aan (private.queue_daily_quotes),
 // het Huisstijl-scherm meteen na het bewaren.
 //
+// Werkt ook kaarten bij die ouder zijn dan de laatste wijziging aan de zaak (bv. een nieuwe
+// websitelink of andere kleuren), zodat klanten hun kaart niet opnieuw moeten toevoegen.
+//
 // Haalt ook berichten van de zaak weg die niet meer lopen (voorkant van de Apple-kaart).
 //
 // De klant krijgt hiervan geen melding: de kaart verandert stil.
 //
-// Veilig om vaker aan te roepen: wallet_passes.quote_date onthoudt welke kaart vandaag al
+// Veilig om vaker aan te roepen: wallet_passes.quote_date en synced_at onthouden welke kaart al
 // bijgewerkt is. Lukt een kaart niet, dan blijft ze staan voor de volgende keer.
 import { corsHeaders, json } from "../_shared/cors.ts";
 import { asAdmin, loadCustomer, loadMerchant } from "../_shared/admin.ts";
@@ -27,13 +30,18 @@ Deno.serve(async (req) => {
 
   const admin = asAdmin();
   try {
+    // Eerst het tijdstip, dan de gegevens: een wijziging ertussen wordt zo hoogstens dubbel verwerkt.
+    const { data: version, error: versionError } = await admin.from("merchants").select("updated_at").eq("id", merchantId).single();
+    if (versionError) throw versionError;
+    const changedAt = `"${new Date(version.updated_at).toISOString()}"`; // aanhalingstekens: verplicht in een or-filter
     const merchant = await loadMerchant(admin, merchantId);
     const today = belgianDate();
     const quoteDate = merchant.branding.daily_quote ? today : null;
 
     const quoteChanged = quoteDate ? `quote_date.is.null,quote_date.neq.${quoteDate}` : "quote_date.not.is.null";
+    const outdated = `synced_at.lt.${changedAt},and(synced_at.is.null,created_at.lt.${changedAt})`;
     const { data: passes, error } = await admin.from("wallet_passes").select("customer_id, platform, offer_until")
-      .eq("merchant_id", merchant.id).or(`${quoteChanged},offer_until.lt.${today}`)
+      .eq("merchant_id", merchant.id).or(`${quoteChanged},offer_until.lt.${today},${outdated}`)
       .order("created_at").limit(MAX_PER_CALL);
     if (error) throw error;
 

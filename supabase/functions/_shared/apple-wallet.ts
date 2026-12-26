@@ -206,6 +206,7 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
     foregroundColor: textOn(bg),
     labelColor: accent && /^#[0-9a-f]{6}$/i.test(accent) && contrast(accent, bg) > 2.5 ? rgb(accent, "#B8894F") : textOn(bg),
     sharingProhibited: true,
+    ...featuredActions(m),
     storeCard: {
       // Kop: zichtbaar als de kaart tussen andere kaarten in Wallet zit.
       headerFields: [{ key: "stempels", label: "STEMPELS", value: `${c.stamp_balance}/${m.stamp_goal}` }],
@@ -224,6 +225,16 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
       backFields: back,
     },
   };
+}
+
+/**
+ * Tikbare tegel onder de open kaart (iOS 27 en later; oudere iPhones negeren dit en tonen enkel de
+ * link op de achterkant). Apple kiest titel en icoon per type en heeft geen type "website" of
+ * "review": "shop" past het best bij de website van een zaak, de reviewlink blijft op de achterkant.
+ */
+function featuredActions(m: Merchant) {
+  if (!m.branding.website_url) return {};
+  return { featuredActions: [{ identifier: "website", type: "shop", url: m.branding.website_url }] };
 }
 
 /** Contrastverhouding tussen twee hex-kleuren (WCAG). */
