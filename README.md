@@ -53,6 +53,8 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 - Nodig in Supabase: edge secret `GOOGLE_WALLET_SA_JSON` (sleutel van het Google-serviceaccount) en de rijen `functions_url` en `anon_key` in `private.app_config`.
 - De Google-kaart staat in testmodus tot de publicatierechten aangevraagd zijn in de Pay & Wallet-console.
 
+**Melding bij een nieuwe aanvraag** (optie per zaak, standaard uit): vink ze aan in /admin → Uw zaken. In de kassa zet de zaakvoerder per toestel de meldingen aan. Daarna komt er een melding met het volgnummer en de voornaam, ook als de pagina dicht is (database-trigger `scan_requests_push` → serverfunctie `request-push`). Op een iPhone eerst "Zet op beginscherm". Afmelden zet de meldingen op dat toestel uit. Zie [0010](docs/decisions/0010-melding-nieuwe-aanvraag.md).
+
 **Huisstijl per zaak**: in het beheerscherm (/admin) heeft elke zaak een knop **Huisstijl**. Daar laad je het logo op (PNG/JPG/WebP, max. 2 MB, opslag `logos` in Supabase), kies je vier kleuren, een slogan, een tekstlogo (als er geen afbeelding is) en de naam van de beloning, met een voorbeeld van de klantenpagina en de Wallet-kaart. Bewaren werkt ook meteen de Google Wallet-kaartsoort bij. Enkel voor de platformbeheerder met tweestapsverificatie.
 
 **Klantenpagina per zaak**: in /admin heeft elke zaak een knop **Klantenpagina**. Daar stel je de omslagfoto, het logo, de slogan en de knoppen in (sparen, menu, wifi, anonieme feedback, Google-review): aan of uit, volgorde, tekst en link, met een live voorbeeld. Een knop zonder link of gegevens blijft verborgen. De zaakvoerder leest de anonieme feedback onder Overzicht. Zie [0008](docs/decisions/0008-klantenpagina-instelbaar.md).

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
+import { disableMerchantPush } from "./push";
 
 type AuthState = {
   session: Session | null;
@@ -45,5 +46,7 @@ export function useAuth() {
 }
 
 export async function signOut() {
+  // Wie afgemeld is, krijgt op dit toestel ook geen klantnamen meer in meldingen.
+  await disableMerchantPush().catch(() => {});
   await supabase.auth.signOut();
 }

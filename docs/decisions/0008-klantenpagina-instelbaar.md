@@ -7,7 +7,8 @@
 - Na het scannen ziet de klant eerst een pagina met omslagfoto, rond logo, naam, slogan en maximaal vijf knoppen: sparen, menu, wifi, anonieme feedback en Google-review. De stempelkaart zit achter de knop Sparen.
 - De platformbeheerder stelt dit per zaak in via `/admin` → **Klantenpagina**. Foto, knoppen, menulink en wifi staan in `merchants.customer_page`. Logo, slogan en reviewlink blijven in `merchants.branding`, omdat de Wallet-kaart ze ook gebruikt.
 - Een knop zonder link of gegevens blijft verborgen. Sparen kan niet uit, anders geraakt niemand bij zijn kaart.
-- Staat er nog een aanvraag open aan de kassa, dan opent meteen de stempelkaart met het nummer.
+- Een vaste klant ziet bij elke scan eerst deze pagina, met zijn stand in de eerste knop ("Mijn stempelkaart, 8 van 10 stempels"). Dat geldt ook als de zaak sparen lager in de volgorde zette (beslist door Rune, 26 december 2026).
+- Staat er nog een aanvraag open aan de kassa, dan toont die eerste knop het nummer. Tot 26 december opende dan meteen de stempelkaart.
 
 **Anonieme feedback**
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { BirthdayInput, emptyBirthday, parseBirthday, type BirthdayParts } from "../components/BirthdayInput";
 import { useParams, useSearchParams } from "react-router-dom";
 import { customerClient as sb, errorText } from "../lib/supabase";
@@ -45,15 +45,14 @@ export function CustomerPage() {
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const [params, setParams] = useSearchParams();
-  const firstLoad = useRef(true);
 
-  const openScreen = useCallback((key: ButtonKey | null, replace = false) => {
+  const openScreen = useCallback((key: ButtonKey | null) => {
     setParams((old) => {
       const next = new URLSearchParams(old);
       if (key) next.set("scherm", key);
       else next.delete("scherm");
       return next;
-    }, { replace });
+    });
     window.scrollTo(0, 0);
   }, [setParams]);
 
@@ -83,12 +82,7 @@ export function CustomerPage() {
       }
       const loaded = await loadCard();
       if (loaded) sb.rpc("customer_offer", { p_slug: slug }).then(({ data }) => setOffer(data as Offer | null));
-      // Wacht er nog een aanvraag aan de kassa? Dan meteen naar de kaart met het nummer.
-      if (firstLoad.current && loaded?.pending_request_id) openScreen("sparen", true);
-      firstLoad.current = false;
     })();
-    // openScreen wisselt bij elke navigatie en mag de zaak niet opnieuw laden
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, loadCard]);
 
   // 2. Een open aanvraag live volgen (met een trage reserve-controle voor als live wegvalt)
@@ -151,7 +145,7 @@ export function CustomerPage() {
     return (
       <div className="customer" style={{ background: merchant.branding.accent_color ?? "#f1f5f9" }}>
         <CustomerLanding name={merchant.name} isDemo={merchant.is_demo} branding={merchant.branding} page={page}
-                         card={card} offer={offer} onOpen={openScreen} />
+                         card={card} offer={offer} notice={notice} onOpen={openScreen} />
       </div>
     );
   }
