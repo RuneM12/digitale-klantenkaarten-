@@ -3,11 +3,17 @@ import type { Offer } from "../lib/offer";
 import { useState, type ReactNode } from "react";
 import { BUTTONS, visibleButtons, type ButtonKey, type CustomerPageSettings, type PageBranding } from "../lib/customerPage";
 
-type CardSummary = { stamp_balance: number; stamp_goal: number; reward_credits: number };
+type CardSummary = {
+  stamp_balance: number;
+  stamp_goal: number;
+  reward_credits: number;
+  pending_request_id?: string | null;
+  pending_number?: number | null;
+};
 
 // Eerste scherm na het scannen: omslagfoto, rond logo, naam, slogan en de knoppen van de zaak.
 // Ook het voorbeeld in het beheer gebruikt dit onderdeel, zodat beide altijd gelijk zijn.
-export function CustomerLanding({ name, isDemo, branding, page, card, offer, onOpen }: {
+export function CustomerLanding({ name, isDemo, branding, page, card, offer, notice, onOpen }: {
   name: string;
   isDemo?: boolean;
   branding: PageBranding;
@@ -15,6 +21,7 @@ export function CustomerLanding({ name, isDemo, branding, page, card, offer, onO
   /** undefined = nog aan het laden, null = nog geen kaart */
   card: CardSummary | null | undefined;
   offer?: Offer | null;
+  notice?: { kind: string; text: string } | null;
   onOpen: (key: ButtonKey) => void;
 }) {
   const color = branding.primary_color ?? "#334155";
@@ -22,11 +29,23 @@ export function CustomerLanding({ name, isDemo, branding, page, card, offer, onO
   function text(key: ButtonKey, own: string | undefined): { label: string; sub?: string } {
     if (key !== "sparen" || card === null) return { label: own ?? BUTTONS[key].label };
     if (card === undefined) return { label: "Stempelkaart" };
+    if (card.pending_request_id) {
+      return {
+        label: card.pending_number != null ? `Uw nummer is ${card.pending_number}` : "Mijn stempelkaart",
+        sub: "Wacht op bevestiging aan de kassa",
+      };
+    }
     return {
       label: "Mijn stempelkaart",
-      sub: card.reward_credits > 0 ? "Uw beloning staat klaar" : `${card.stamp_balance} van ${card.stamp_goal} stempels`,
+      sub: `${card.stamp_balance} van ${card.stamp_goal} stempels${card.reward_credits > 0 ? " · beloning klaar" : ""}`,
     };
   }
+
+  // Wie al een kaart heeft, ziet zijn stand altijd in de eerste knop, ook als de zaak een andere volgorde koos.
+  const visible = visibleButtons(page, branding);
+  const buttons = card
+    ? [...visible.filter((b) => b.key === "sparen"), ...visible.filter((b) => b.key !== "sparen")]
+    : visible;
 
   return (
     <div className="landing">
@@ -41,9 +60,10 @@ export function CustomerLanding({ name, isDemo, branding, page, card, offer, onO
           {branding.tagline && <p>{branding.tagline}</p>}
         </div>
       </header>
+      {notice && <div className="landing-offer"><p className={`notice ${notice.kind}`} role="status">{notice.text}</p></div>}
       {offer && <div className="landing-offer"><OfferCard offer={offer} color={color} /></div>}
       <nav className="landing-buttons" aria-label="Wat wilt u doen?">
-        {visibleButtons(page, branding).map(({ key, label: own }) => {
+        {buttons.map(({ key, label: own }) => {
           const { label, sub } = text(key, own);
           const inner = (
             <>
