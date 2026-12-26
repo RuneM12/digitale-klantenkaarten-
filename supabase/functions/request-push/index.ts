@@ -4,7 +4,7 @@
 // Veilig om vaker aan te roepen: claim_request_push geeft elke aanvraag maar één keer vrij.
 import { json } from "../_shared/cors.ts";
 import { asAdmin } from "../_shared/admin.ts";
-import { APP_URL } from "../_shared/google-wallet.ts";
+import { APP_URL } from "../_shared/app-url.ts";
 import { sendPush } from "../_shared/push.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

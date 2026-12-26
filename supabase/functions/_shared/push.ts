@@ -3,7 +3,7 @@
 // (enkel het publieke deel) en nooit in de code of de chat.
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { APP_URL } from "./google-wallet.ts";
+import { APP_URL } from "./app-url.ts";
 
 let cached: { keys: CryptoKeyPair; publicKey: string } | null = null;
 
