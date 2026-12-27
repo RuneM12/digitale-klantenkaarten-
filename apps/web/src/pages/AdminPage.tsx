@@ -122,6 +122,9 @@ function AdminDashboard() {
   // Zaken met een welkomsttekst: staat de mail aan? (null = nog niet geladen)
   const [welcomeMail, setWelcomeMail] = useState<Map<string, boolean> | null>(null);
   const [mailBusy, setMailBusy] = useState<string | null>(null);
+  // Zelfde voor de welkomstmelding via de Wallet-kaart
+  const [welcomePush, setWelcomePush] = useState<Map<string, boolean> | null>(null);
+  const [welcomePushBusy, setWelcomePushBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -133,6 +136,8 @@ function AdminDashboard() {
     if (!pushError) setRequestPush(new Set(on.map((m) => m.id as string)));
     const { data: mails, error: mailError } = await supabase.from("merchant_welcome_mail").select("merchant_id, enabled_at");
     if (!mailError) setWelcomeMail(new Map(mails.map((m) => [m.merchant_id as string, m.enabled_at !== null])));
+    const { data: pushes, error: welcomeError } = await supabase.from("merchant_welcome_push").select("merchant_id, enabled_at");
+    if (!welcomeError) setWelcomePush(new Map(pushes.map((m) => [m.merchant_id as string, m.enabled_at !== null])));
   }, []);
 
   useEffect(() => {
@@ -211,6 +216,15 @@ function AdminDashboard() {
     setMailBusy(null);
     if (error) return setLinkError(`Welkomstmail voor ${r.name} bewaren mislukt.`);
     setWelcomeMail((old) => new Map(old).set(r.id, enabled));
+  }
+
+  async function toggleWelcomePush(r: OverviewRow, enabled: boolean) {
+    setWelcomePushBusy(r.id);
+    setLinkError(null);
+    const { error } = await supabase.rpc("admin_set_welcome_push", { p_merchant_id: r.id, p_enabled: enabled });
+    setWelcomePushBusy(null);
+    if (error) return setLinkError(`Welkomstmelding voor ${r.name} bewaren mislukt.`);
+    setWelcomePush((old) => new Map(old).set(r.id, enabled));
   }
 
   function mailto(l: { merchant: string; email: string; link: string }) {
@@ -387,6 +401,13 @@ function AdminDashboard() {
                             Welkomstmail
                           </label>
                         )}
+                        {welcomePush?.has(r.id) && (
+                          <label className="row small merchant-option">
+                            <input type="checkbox" checked={welcomePush.get(r.id)} disabled={welcomePushBusy === r.id}
+                                   onChange={(e) => toggleWelcomePush(r, e.target.checked)} />
+                            Welkomstmelding via Wallet
+                          </label>
+                        )}
                       </div>
                       <div className="overview-actions">
                         <a className="button small" href={`/app?zaak=${encodeURIComponent(r.slug)}`}>Openen</a>
@@ -414,6 +435,10 @@ function AdminDashboard() {
               <p className="muted small">
                 <strong>Welkomstmail:</strong> vertrekt één keer, zodra een nieuwe klant op "Toevoegen aan Wallet" tikt en een
                 e-mailadres invulde. U ziet dit enkel bij zaken met een eigen welkomsttekst.
+              </p>
+              <p className="muted small">
+                <strong>Welkomstmelding via Wallet:</strong> één melding op de gsm, zodra een nieuwe klant de kaart bewaarde in
+                Apple of Google Wallet. Ook zonder e-mailadres.
               </p>
               <p className="muted small">
                 Zaakvoerders melden zich altijd aan op{" "}
