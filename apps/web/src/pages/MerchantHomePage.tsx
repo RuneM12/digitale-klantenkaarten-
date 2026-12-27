@@ -20,6 +20,8 @@ export type MerchantInfo = {
   staff_mode: boolean;
   /** mag deze zaak meldingen krijgen bij een nieuwe aanvraag? (instelling van de platformbeheerder) */
   request_push: boolean;
+  /** 1 stempel per volle schijf van dit bedrag; null = de kassa kiest zelf het aantal */
+  euro_per_stamp: number | null;
 };
 
 type Tab = "kassa" | "overzicht" | "klanten" | "logboek" | "medewerkers" | "qr";
@@ -49,7 +51,7 @@ export function MerchantHomePage() {
 
       const { data, error } = await supabase
         .from("merchants")
-        .select("id, slug, name, is_demo, branding, stamp_goal, staff_mode, request_push")
+        .select("id, slug, name, is_demo, branding, stamp_goal, staff_mode, request_push, euro_per_stamp")
         .eq("slug", slug)
         .maybeSingle();
       if (error || !data) {

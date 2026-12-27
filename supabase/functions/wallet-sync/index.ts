@@ -7,6 +7,7 @@
 import { json } from "../_shared/cors.ts";
 import { asAdmin, loadCustomer, loadMerchant } from "../_shared/admin.ts";
 import { addMessage, APP_URL, updateObject } from "../_shared/google-wallet.ts";
+import { syncMessage } from "../_shared/rewards.ts";
 import { sendPush } from "../_shared/push.ts";
 import { loadConfig, pushUpdate } from "../_shared/apple-wallet.ts";
 
@@ -56,15 +57,7 @@ Deno.serve(async (req) => {
     }, { onConflict: "customer_id" });
     if (!state) return json({ ok: true, card: onCard, apple: await appleUpdate(), notified: false });
 
-    let message: { title: string; body: string } | null = null;
-    const near = merchant.stamp_goal - merchant.near_reward_threshold;
-    if (customer.reward_credits > state.last_credits) {
-      message = { title: `Gefeliciteerd, ${customer.first_name}!`, body: `Uw stempelkaart bij ${merchant.name} is vol. Uw beloning wacht op u.` };
-    } else if (merchant.near_reward_threshold > 0 && customer.stamp_balance >= near && state.last_balance < near
-               && customer.reward_credits <= state.last_credits) {
-      const left = merchant.stamp_goal - customer.stamp_balance;
-      message = { title: "Bijna aan uw beloning", body: `Nog ${left} ${left === 1 ? "stempel" : "stempels"} bij ${merchant.name}.` };
-    }
+    const message = syncMessage(merchant, customer, state);
     if (!message) return json({ ok: true, card: onCard, apple: await appleUpdate(), notified: false });
 
     if (onCard && pass) await addMessage(pass.object_id, message.title, message.body);

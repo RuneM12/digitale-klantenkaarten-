@@ -11,7 +11,7 @@ const zaak = (branding: Merchant["branding"]): Merchant =>
 const customer = { id: "c", first_name: "Sofie", stamp_balance: 3, reward_credits: 0 };
 const cfg = { team_id: "AB12CD34EF", pass_type_id: "pass.test" } as AppleConfig;
 const apple = (m: Merchant) =>
-  JSON.parse(JSON.stringify(passJson(cfg, m, customer, { customer_id: "c", auth_token: "t", last_message: null, synced_at: null }, false)));
+  JSON.parse(JSON.stringify(passJson(cfg, m, customer, { customer_id: "c", auth_token: "t", last_message: null, synced_at: null })));
 const google = (m: Merchant) => JSON.parse(JSON.stringify(loyaltyObject(m, customer)));
 
 Deno.test("met website: tegel onder de Apple-kaart en knop op de Google-kaart", () => {

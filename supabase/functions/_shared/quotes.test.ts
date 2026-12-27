@@ -33,7 +33,7 @@ Deno.test("Google-kaart: enkel een quote als de zaak dat wil", () => {
 });
 
 Deno.test("Apple-kaart: enkel een quote als de zaak dat wil, en zonder melding", () => {
-  const field = (m: Merchant) => passJson(cfg, m, customer, applePass, false).storeCard.backFields.find((f) => f.key === "quote");
+  const field = (m: Merchant) => passJson(cfg, m, customer, applePass).storeCard.backFields.find((f) => f.key === "quote");
   check(field(merchant()) === undefined, "standaard geen quote");
   const quote = field(merchant(true));
   check(quote?.value === quoteOfTheDay(), "quote ontbreekt");

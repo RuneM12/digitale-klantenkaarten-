@@ -20,7 +20,7 @@ Een nieuwe klant hoorde na het aanmelden niets meer van de zaak. Lucky Meat wil 
 - Google meldt niet of de klant de kaart echt bewaarde; we weten enkel dat hij op de knop tikte. Voor Apple gebruiken we hetzelfde moment.
 - Zonder e-mailadres (het veld is niet verplicht) vertrekt er geen mail.
 - De mail bevestigt de aanmelding. Voor latere reclamemails is een aparte toestemming nodig; die vragen we nog niet.
-- De kassa toont nog niet wie recht heeft op de welkomstburger.
+- Het welkomstcadeau aan de kassa staat los van de mail, zie [0013](0013-welkomstcadeau-kassa.md).
 
 **Online zetten**
 
