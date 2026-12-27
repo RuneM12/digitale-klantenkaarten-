@@ -3,7 +3,7 @@
 --
 -- Safari wist de opslag van de klantenpagina na 7 dagen zonder bezoek. De gsm
 -- krijgt dan een nieuwe anonieme login en de klant leek "nieuw". Een cookie met
--- een willekeurige sleutel (functions/api/toestel.js) koppelt de kaart opnieuw.
+-- een willekeurige sleutel (apps/web/functions/api/toestel.js) koppelt de kaart opnieuw.
 -- Hier staat enkel een hash van die sleutel.
 -- =====================================================================
 

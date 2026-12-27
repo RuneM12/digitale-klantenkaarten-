@@ -8,7 +8,7 @@ De klant logt niet in: zijn gsm onthoudt een anonieme sessie in de browseropslag
 
 ## Beslissing
 
-- Een kleine serverfunctie op hetzelfde adres (`functions/api/toestel.js`, Cloudflare Pages Functions) zet een cookie met een willekeurige sleutel. De limiet van 7 dagen geldt niet voor zulke servercookies. Ze blijft 400 dagen geldig en verlengt bij elk bezoek.
+- Een kleine serverfunctie op hetzelfde adres (`apps/web/functions/api/toestel.js`, Cloudflare Pages Functions) zet een cookie met een willekeurige sleutel. De limiet van 7 dagen geldt niet voor zulke servercookies. Ze blijft 400 dagen geldig en verlengt bij elk bezoek.
 - Vergat de browser de sessie, dan koppelt de databasefunctie `customer_device` de kaart aan de nieuwe sessie.
 - De cookie is `HttpOnly`: scripts op de pagina kunnen ze niet lezen. De database bewaart enkel een hash.
 - Enkel wie een kaart heeft, krijgt de cookie. Ze dient alleen om de eigen kaart te tonen, niet om mensen te volgen. Vermeld ze wel in de privacyverklaring.
