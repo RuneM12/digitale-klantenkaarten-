@@ -119,6 +119,9 @@ function AdminDashboard() {
   // Zaken met "Melding bij nieuwe aanvraag" aan (null = nog niet geladen)
   const [requestPush, setRequestPush] = useState<Set<string> | null>(null);
   const [pushBusy, setPushBusy] = useState<string | null>(null);
+  // Zaken met een welkomsttekst: staat de mail aan? (null = nog niet geladen)
+  const [welcomeMail, setWelcomeMail] = useState<Map<string, boolean> | null>(null);
+  const [mailBusy, setMailBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -128,6 +131,8 @@ function AdminDashboard() {
     setRows((data ?? []) as OverviewRow[]);
     const { data: on, error: pushError } = await supabase.from("merchants").select("id").eq("request_push", true);
     if (!pushError) setRequestPush(new Set(on.map((m) => m.id as string)));
+    const { data: mails, error: mailError } = await supabase.from("merchant_welcome_mail").select("merchant_id, enabled_at");
+    if (!mailError) setWelcomeMail(new Map(mails.map((m) => [m.merchant_id as string, m.enabled_at !== null])));
   }, []);
 
   useEffect(() => {
@@ -197,6 +202,15 @@ function AdminDashboard() {
       else next.delete(r.id);
       return next;
     });
+  }
+
+  async function toggleWelcomeMail(r: OverviewRow, enabled: boolean) {
+    setMailBusy(r.id);
+    setLinkError(null);
+    const { error } = await supabase.rpc("admin_set_welcome_mail", { p_merchant_id: r.id, p_enabled: enabled });
+    setMailBusy(null);
+    if (error) return setLinkError(`Welkomstmail voor ${r.name} bewaren mislukt.`);
+    setWelcomeMail((old) => new Map(old).set(r.id, enabled));
   }
 
   function mailto(l: { merchant: string; email: string; link: string }) {
@@ -366,6 +380,13 @@ function AdminDashboard() {
                             Melding bij nieuwe aanvraag
                           </label>
                         )}
+                        {welcomeMail?.has(r.id) && (
+                          <label className="row small merchant-option">
+                            <input type="checkbox" checked={welcomeMail.get(r.id)} disabled={mailBusy === r.id}
+                                   onChange={(e) => toggleWelcomeMail(r, e.target.checked)} />
+                            Welkomstmail
+                          </label>
+                        )}
                       </div>
                       <div className="overview-actions">
                         <a className="button small" href={`/app?zaak=${encodeURIComponent(r.slug)}`}>Openen</a>
@@ -389,6 +410,10 @@ function AdminDashboard() {
               <p className="muted small">
                 <strong>Melding bij nieuwe aanvraag:</strong> vinkt u dit aan, dan verschijnt in de kassa van die zaak een knop
                 om meldingen aan te zetten. De zaakvoerder doet dat één keer per toestel.
+              </p>
+              <p className="muted small">
+                <strong>Welkomstmail:</strong> vertrekt één keer, zodra een nieuwe klant op "Toevoegen aan Wallet" tikt en een
+                e-mailadres invulde. U ziet dit enkel bij zaken met een eigen welkomsttekst.
               </p>
               <p className="muted small">
                 Zaakvoerders melden zich altijd aan op{" "}
