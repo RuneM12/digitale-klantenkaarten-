@@ -6,11 +6,12 @@ function check(ok: boolean, what: string) {
   if (!ok) throw new Error(what);
 }
 
-const merchant = { id: "m", slug: "test", name: "Testzaak", stamp_goal: 10, near_reward_threshold: 2, branding: {} };
+const merchant = { id: "m", slug: "test", name: "Testzaak", stamp_goal: 10, near_reward_threshold: 2, branding: {},
+  tiers: [{ threshold: 10, title: "Gratis brood" }] };
 const customer = { id: "c", first_name: "Sofie", stamp_balance: 3, reward_credits: 0 };
 const cfg = { team_id: "AB12CD34EF", pass_type_id: "pass.test" } as AppleConfig;
 const card = (extra: Partial<ApplePass>) =>
-  passJson(cfg, merchant, customer, { customer_id: "c", auth_token: "t", last_message: null, synced_at: null, ...extra }, false, "Gratis brood").storeCard;
+  passJson(cfg, merchant, customer, { customer_id: "c", auth_token: "t", last_message: null, synced_at: null, ...extra }).storeCard;
 
 Deno.test("titel en bericht worden één leesbare tekst", () => {
   check(offerText("Kerstbrood nieuw", "Vanaf vrijdag.") === "Kerstbrood nieuw: Vanaf vrijdag.", "dubbelpunt");

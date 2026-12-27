@@ -17,3 +17,4 @@ Elke beslissing krijgt een kort bestand: wat we kozen, waarom, en wat het altern
 | [0011](0011-websiteknop-wallet.md) | Websiteknop bij de Wallet-kaart | voorgesteld |
 | [0012](0012-welkomstmail.md) | Welkomstmail per zaak | voorgesteld |
 | [0013](0013-welkomstcadeau-kassa.md) | Welkomstcadeau zichtbaar aan de kassa | voorgesteld |
+| [0016](0016-beloningen-per-stand.md) | Meerdere beloningen op één kaart, stempels volgens het bedrag | voorgesteld |

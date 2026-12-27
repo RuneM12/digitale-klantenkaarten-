@@ -127,7 +127,7 @@ update public.visits set created_at = created_at - interval '1 day';
 select pg_temp.login_als('00000000-0000-0000-0000-0000000000a1');
 select is(
   public.award_stamps(current_setting('test.sofie')::uuid, 4)
-    - 'visit_id' - 'stamps_added',
+    - 'visit_id' - 'stamps_added' - 'earned_titles',
   '{"stamp_balance": 3, "rewards_earned": 1, "reward_credits": 1}'::jsonb,
   'overschot loopt door: 9 + 4 = 1 gratis brood en 3 stempels');
 reset role;

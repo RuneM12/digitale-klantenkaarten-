@@ -12,6 +12,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { APP_URL, type Customer, type Merchant } from "./google-wallet.ts";
 import { belgianDate, quoteOfTheDay } from "./quotes.ts";
 import { shortDate } from "./offer.ts";
+import { howToSave, nextTier, readyText } from "./rewards.ts";
 
 export type AppleConfig = {
   team_id: string | null;
@@ -150,8 +151,9 @@ function textOn(hex: string | undefined): string {
   return lum > 0.6 ? "rgb(31, 41, 55)" : "rgb(255, 255, 255)";
 }
 
-export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass, _hasLogoImage: boolean, rewardTitle = "uw beloning") {
-  const toGo = Math.max(0, m.stamp_goal - c.stamp_balance);
+export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass) {
+  const next = nextTier(m, c.stamp_balance);
+  const toGo = Math.max(0, next.threshold - c.stamp_balance);
   const bg = m.branding.primary_color ?? "#1B2F5E";
   const accent = m.branding.highlight_color ?? m.branding.accent_color;
   // Loopt er een aanbieding, dan staat ze op de voorkant en met de volledige tekst bovenaan de
@@ -181,7 +183,8 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
   // Bewust zonder changeMessage: de kaart verandert elke dag, maar stil.
   if (m.branding.daily_quote) back.push({ key: "quote", label: "QUOTE VAN DE DAG", value: quoteOfTheDay() });
   if (!offer) back.push(message);
-  back.push({ key: "spaar", label: "Zo spaart u", value: `${m.stamp_goal} stempels = ${rewardTitle}.` });
+  back.push({ key: "spaar", label: "Zo spaart u", value: howToSave(m) });
+  if (c.welcome_gift) back.push({ key: "welkom", label: "Welkomstcadeau", value: `${c.welcome_gift} bij uw eerste aankoop.` });
   back.push({
     key: "online",
     label: "Uw kaart online",
@@ -190,7 +193,8 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
   });
   if (m.branding.tagline) back.push({ key: "zaak", label: m.name, value: m.branding.tagline });
 
-  const ready = c.reward_credits > 0;
+  const ready = readyText(c);
+  const readyCount = c.reward_credits + (c.welcome_gift ? 1 : 0);
   return {
     formatVersion: 1,
     passTypeIdentifier: cfg.pass_type_id,
@@ -215,13 +219,16 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
       secondaryFields: [
         { key: "naam", label: "KLANT", value: c.first_name },
         ready
-          ? { key: "status", label: "KLAAR OM IN TE WISSELEN", value: c.reward_credits === 1 ? "1 beloning" : `${c.reward_credits} beloningen`, textAlignment: "PKTextAlignmentRight", changeMessage: "Uw beloning wacht op u: %@" }
+          ? { key: "status", label: "KLAAR OM IN TE WISSELEN", value: readyCount === 1 ? "1 beloning" : `${readyCount} beloningen`, textAlignment: "PKTextAlignmentRight" }
           : { key: "status", label: "NOG TE SPAREN", value: `${toGo} ${toGo === 1 ? "stempel" : "stempels"}`, textAlignment: "PKTextAlignmentRight" },
       ],
-      // De aanbieding krijgt de hele regel; de beloning staat dan nog op de achterkant ("Zo spaart u").
+      // De aanbieding krijgt de hele regel; de beloningen staan dan nog op de achterkant ("Zo spaart u").
+      // Zonder changeMessage: de melding over een beloning komt van "bericht" (zie wallet-sync).
       auxiliaryFields: [offer
         ? { key: "nieuws", label: offer.label, value: offer.title }
-        : { key: "beloning", label: "BELONING", value: rewardTitle }],
+        : ready
+          ? { key: "beloning", label: c.reward_credits > 0 ? "KLAAR VOOR U" : "BIJ UW EERSTE AANKOOP", value: ready }
+          : { key: "beloning", label: (m.tiers?.length ?? 0) > 1 ? "VOLGENDE BELONING" : "BELONING", value: next.title }],
       backFields: back,
     },
   };
@@ -385,8 +392,11 @@ function cropToContent(img: Image): Image {
   return (img as any).clone().crop(x0, y0, x1 - x0 + 1, y1 - y0 + 1) as Image;
 }
 
-/** Stempelrij als strip-afbeelding: gevulde rondjes voor behaalde stempels, open rondjes voor de rest. */
-async function stampStrip(m: Merchant, have: number, scale: number): Promise<Uint8Array> {
+/**
+ * Stempelrij als strip-afbeelding: gevulde rondjes voor behaalde stempels, open rondjes voor de rest.
+ * Een ster staat bij de stempels die een beloning geven (enkel bij meer dan één beloning).
+ */
+export async function stampStrip(m: Merchant, have: number, scale: number): Promise<Uint8Array> {
   const W = 375 * scale, H = 144 * scale;
   const Img = await imageLib();
   const img = new Img(W, H);
@@ -436,11 +446,36 @@ async function stampStrip(m: Merchant, have: number, scale: number): Promise<Uin
       }
     }
   };
+  const star = (cx: number, cy: number) => {
+    const R = r * 0.56;
+    const pts = Array.from({ length: 10 }, (_, k) => {
+      const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? R * 0.45 : R;
+      return [cx + q * Math.cos(a), cy + q * Math.sin(a)];
+    });
+    const inside = (x: number, y: number) => {
+      let hit = false;
+      for (let i = 0, j = 9; i < 10; j = i++) {
+        const [xi, yi] = pts[i], [xj, yj] = pts[j];
+        if (yi > y !== yj > y && x < (xj - xi) * (y - yi) / (yj - yi) + xi) hit = !hit;
+      }
+      return hit;
+    };
+    for (let y = Math.floor(cy - R); y <= Math.ceil(cy + R); y++) for (let x = Math.floor(cx - R); x <= Math.ceil(cx + R); x++) {
+      let cover = 0; // 4 x 4 punten per pixel, voor zachte randen
+      for (let k = 0; k < 16; k++) if (inside(x + (k % 4 + 0.5) / 4, y + ((k >> 2) + 0.5) / 4)) cover += 1 / 16;
+      const i = (y * W + x) * 4;
+      for (let k = 0; k < 3; k++) b[i + k] = Math.round(b[i + k] * (1 - cover) + gold[k] * cover);
+    }
+  };
+  const tiers = m.tiers ?? [];
+  const milestones = new Set(tiers.length > 1 ? tiers.map((t) => t.threshold) : []);
   for (let n = 0; n < goal; n++) {
     const row = Math.floor(n / perRow), col = n % perRow;
     const inRow = row === rows - 1 ? goal - perRow * (rows - 1) : perRow;
     const rowOx = ox + (perRow - inRow) * cell / 2;
-    paint(rowOx + (col + 0.5) * cell, oy + (row + 0.5) * cell, n < have);
+    const cx = rowOx + (col + 0.5) * cell, cy = oy + (row + 0.5) * cell;
+    paint(cx, cy, n < have);
+    if (n >= have && milestones.has(n + 1)) star(cx, cy);
   }
   return await img.encode();
 }
@@ -464,13 +499,13 @@ function sha1Hex(data: Uint8Array): string {
 
 /** Bouwt de volledige, ondertekende .pkpass. */
 export async function buildPass(
-  cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass, rewardTitle?: string,
+  cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass,
 ): Promise<Uint8Array> {
   if (!isReady(cfg)) throw new Error("Apple Wallet is nog niet ingesteld");
-  const { files: images, hasLogo } = await passImages(m);
+  const { files: images } = await passImages(m);
   const have = Math.min(c.stamp_balance, m.stamp_goal);
   const files: Record<string, Uint8Array> = {
-    "pass.json": new TextEncoder().encode(JSON.stringify(passJson(cfg, m, c, p, hasLogo, rewardTitle))),
+    "pass.json": new TextEncoder().encode(JSON.stringify(passJson(cfg, m, c, p))),
     ...images,
     "strip.png": await stampStrip(m, have, 1),
     "strip@2x.png": await stampStrip(m, have, 2),
