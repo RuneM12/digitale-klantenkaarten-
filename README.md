@@ -48,7 +48,7 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 
 - Google Wallet: de klant tikt op "Toevoegen aan Google Wallet" en krijgt de stempelkaart van de zaak in zijn Wallet. Na elke stempel past de kaart zich vanzelf aan (database-trigger `customers_wallet_sync` → serverfunctie `wallet-sync`).
 - Webmeldingen: "Meldingen aanzetten" op de klantenpagina. Op een iPhone eerst "Zet op beginscherm" (iOS 16.4 of nieuwer). Het sleutelpaar maakt de serverfunctie zelf aan; het staat in de tabel `push_vapid` en komt nooit in de code.
-- Automatische meldingen: "bijna aan uw beloning" (zodra de klant de drempel haalt) en "gefeliciteerd" (bij een volle kaart). Elke melding vertrekt maar één keer.
+- Automatische meldingen: "gefeliciteerd" (meteen bij een nieuwe beloning) en "bijna aan uw beloning" (24 uur na de laatste stempel, pg_cron-taak `bijna-beloning`). Elke melding vertrekt maar één keer.
 - Bericht naar alle klanten vanuit het Overzicht (eigenaar of beheerder), max. 1 per dag. Gaat via de Wallet-kaart en via webmeldingen. De tekst staat in de melding zelf, en daarna op de kaart en bovenaan de klantenpagina zolang de zaak kiest. Zie [0009](docs/decisions/0009-aanbieding-zichtbaar.md).
 - Nodig in Supabase: edge secret `GOOGLE_WALLET_SA_JSON` (sleutel van het Google-serviceaccount) en de rijen `functions_url` en `anon_key` in `private.app_config`.
 - De Google-kaart staat in testmodus tot de publicatierechten aangevraagd zijn in de Pay & Wallet-console.

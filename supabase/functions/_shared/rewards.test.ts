@@ -1,7 +1,7 @@
 // deno test --allow-env supabase/functions/_shared/rewards.test.ts
 import { cardState } from "./google-wallet.ts";
 import { type AppleConfig, passJson } from "./apple-wallet.ts";
-import { howToSave, syncMessage } from "./rewards.ts";
+import { howToSave, syncPlan } from "./rewards.ts";
 
 function equal(got: unknown, want: unknown) {
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${JSON.stringify(got)} in plaats van ${JSON.stringify(want)}`);
@@ -43,16 +43,34 @@ Deno.test("uitleg hoe men spaart", () => {
   equal(howToSave({ ...meat, euro_per_stamp: null, tiers: [{ threshold: 10, title: "Gratis brood" }] }), "10 stempels = Gratis brood.");
 });
 
-Deno.test("meldingen: elke beloning en elke 'bijna' juist één keer", () => {
-  const melding = (balance: number, rewards: string[], last_balance: number, last_credits: number) =>
-    syncMessage(meat, klant(balance, rewards), { last_balance, last_credits })?.body ?? null;
-  equal(melding(2, [], 1, 0), null);
-  equal(melding(3, [], 2, 0), "Nog 2 stempels tot 5 % korting bij Lucky Meat.");
-  equal(melding(4, [], 3, 0), null);
-  equal(melding(5, ["5 % korting"], 4, 0), "U verdiende 5 % korting bij Lucky Meat. Toon uw kaart aan de kassa.");
-  equal(melding(5, [], 5, 1), null); // ingewisseld
-  equal(melding(9, [], 5, 0), "Nog 1 stempel tot 10 % korting bij Lucky Meat.");
-  equal(melding(1, ["5 % korting", "10 % korting"], 9, 1), "U verdiende 10 % korting bij Lucky Meat. Toon uw kaart aan de kassa.");
-  equal(melding(1, ["5 % korting", "10 % korting"], 4, 0), "U verdiende 5 % korting en 10 % korting bij Lucky Meat. Toon uw kaart aan de kassa.");
-  equal(melding(4, [], 6, 0), null); // correctie naar beneden
+const NU = new Date("2026-12-27T19:29:00Z");
+const MORGEN = "2026-12-28T19:29:00.000Z";
+const plan = (balance: number, rewards: string[], last_balance: number, last_credits: number, near_due_at: string | null = null, now = NU) => {
+  const p = syncPlan(meat, klant(balance, rewards), { last_balance, last_credits, near_due_at }, now);
+  return [p.message?.body ?? null, p.near_due_at];
+};
+
+Deno.test("een nieuwe beloning wordt meteen gemeld", () => {
+  equal(plan(5, ["5 % korting"], 4, 0), ["U verdiende 5 % korting bij Lucky Meat. Toon uw kaart aan de kassa.", null]);
+  equal(plan(1, ["5 % korting", "10 % korting"], 9, 1), ["U verdiende 10 % korting bij Lucky Meat. Toon uw kaart aan de kassa.", null]);
+  equal(plan(1, ["5 % korting", "10 % korting"], 4, 0), ["U verdiende 5 % korting en 10 % korting bij Lucky Meat. Toon uw kaart aan de kassa.", null]);
+  equal(plan(5, ["5 % korting"], 4, 0, MORGEN)[1], null); // de geplande 'bijna' vervalt
+});
+
+Deno.test("'bijna' vertrekt pas 24 uur na de laatste stempel, en één keer", () => {
+  equal(plan(2, [], 1, 0), [null, null]); // nog te ver
+  equal(plan(3, [], 2, 0), [null, MORGEN]);
+  equal(plan(9, [], 5, 0), [null, MORGEN]);
+  equal(plan(4, [], 3, 0, "2026-12-28T10:00:00.000Z"), [null, MORGEN]); // nieuwe stempel: opnieuw 24 uur
+  equal(plan(4, [], 4, 0, MORGEN), [null, MORGEN]); // te vroeg
+  equal(plan(4, [], 4, 0, MORGEN, new Date(MORGEN)), ["Nog 1 stempel tot 5 % korting bij Lucky Meat.", null]);
+  equal(plan(4, [], 4, 0, null), [null, null]); // al verstuurd
+  equal(plan(4, [], 3, 0, null), [null, null]); // al verstuurd bij 3
+});
+
+Deno.test("inwisselen of een correctie stuurt niets te vroeg", () => {
+  equal(plan(5, [], 5, 1), [null, null]);
+  equal(plan(8, [], 8, 1, MORGEN), [null, MORGEN]); // ingewisseld: de planning blijft
+  equal(plan(4, [], 6, 0), [null, null]);
+  equal(plan(2, [], 4, 0, MORGEN), [null, null]); // niet meer dichtbij
 });

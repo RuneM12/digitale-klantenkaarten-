@@ -27,25 +27,48 @@ export function howToSave(m: Merchant): string {
     `${stamps(t.threshold)} = ${t.title}${i === tiers.length - 1 ? ", daarna begint uw kaart opnieuw" : ""}.`).join("\n");
 }
 
-/** Melding na een wijziging van het saldo: een nieuwe beloning, bijna een beloning, of niets. */
-export function syncMessage(
-  m: Merchant, c: Customer, last: { last_balance: number; last_credits: number },
-): { title: string; body: string } | null {
+/** "Bijna aan uw beloning" vertrekt pas zo lang na de laatste stempel, niet terwijl de klant nog aan de kassa staat (zie 0018). */
+export const NEAR_DELAY_MS = 24 * 60 * 60 * 1000;
+
+export type NotifyState = { last_balance: number; last_credits: number; near_due_at: string | null };
+type Message = { title: string; body: string };
+
+/**
+ * Wat er nu gemeld wordt, en wanneer "bijna aan uw beloning" mag vertrekken (null = niet ingepland).
+ * Een nieuwe beloning wordt meteen gemeld.
+ */
+export function syncPlan(
+  m: Merchant, c: Customer, last: NotifyState, now: Date,
+): { message: Message | null; near_due_at: string | null } {
   const earned = c.reward_credits - last.last_credits;
   if (earned > 0) {
     const titles = (c.rewards ?? []).slice(-earned);
     return {
-      title: `Gefeliciteerd, ${c.first_name}!`,
-      body: titles.length
-        ? `U verdiende ${titles.join(" en ")} bij ${m.name}. Toon uw kaart aan de kassa.`
-        : `Er wacht een beloning op u bij ${m.name}.`,
+      message: {
+        title: `Gefeliciteerd, ${c.first_name}!`,
+        body: titles.length
+          ? `U verdiende ${titles.join(" en ")} bij ${m.name}. Toon uw kaart aan de kassa.`
+          : `Er wacht een beloning op u bij ${m.name}.`,
+      },
+      near_due_at: null,
     };
   }
-  if (earned < 0 || m.near_reward_threshold <= 0) return null;
+
   const next = nextTier(m, c.stamp_balance);
   const from = next.threshold - m.near_reward_threshold;
-  if (c.stamp_balance < from || (last.last_balance >= from && last.last_balance < next.threshold)) return null;
-  // Een correctie naar beneden is geen goed nieuws.
-  if (c.stamp_balance <= last.last_balance) return null;
-  return { title: "Bijna aan uw beloning", body: `Nog ${stamps(next.threshold - c.stamp_balance)} tot ${next.title} bij ${m.name}.` };
+  if (m.near_reward_threshold <= 0 || c.stamp_balance < from) return { message: null, near_due_at: null };
+
+  if (c.stamp_balance > last.last_balance) {
+    // Al gemeld voor deze beloning? Dan niet opnieuw. Nog aan het wachten? Dan telt de nieuwste stempel.
+    const wasNear = last.last_balance >= from;
+    if (wasNear && !last.near_due_at) return { message: null, near_due_at: null };
+    return { message: null, near_due_at: new Date(now.getTime() + NEAR_DELAY_MS).toISOString() };
+  }
+
+  // Geen nieuwe stempel (bv. een cadeau ingewisseld, of de geplande ronde): de planning blijft staan.
+  if (!last.near_due_at || new Date(last.near_due_at) > now) return { message: null, near_due_at: last.near_due_at };
+  return {
+    message: { title: "Bijna aan uw beloning", body: `Nog ${stamps(next.threshold - c.stamp_balance)} tot ${next.title} bij ${m.name}.` },
+    near_due_at: null,
+  };
 }
