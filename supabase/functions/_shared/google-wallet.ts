@@ -207,6 +207,14 @@ export async function saveUrl(m: Merchant, c: Customer, origin: string): Promise
   return `https://pay.google.com/gp/v/save/${jwt}`;
 }
 
+/** Heeft de klant de kaart nu in zijn Google Wallet? Google houdt `hasUsers` zelf bij. */
+export async function isSaved(c: Customer): Promise<boolean> {
+  const res = await walletApi("GET", `/loyaltyObject/${encodeURIComponent(objectId(c))}`);
+  if (res.status === 404) return false;
+  if (!res.ok) throw new Error(`Kaart ophalen mislukt (${res.status})`);
+  return (await res.json()).hasUsers === true;
+}
+
 /** Werkt het saldo op de kaart bij. Geeft false als de klant de kaart (nog) niet bewaarde. */
 export async function updateObject(m: Merchant, c: Customer): Promise<boolean> {
   // Zonder website: null, zodat een oude knop van de kaart verdwijnt.
