@@ -1,7 +1,7 @@
 // Wordt door de database aangeroepen (trigger) als het saldo van een klant verandert.
 // Werkt de Google Wallet-kaart bij en stuurt meteen een melding bij een nieuwe beloning.
 // "Bijna aan uw beloning" vertrekt pas 24 uur na de laatste stempel: de database roept deze
-// functie dan opnieuw aan (private.queue_near_rewards, zie 0017).
+// functie dan opnieuw aan (private.queue_near_rewards, zie 0018).
 //
 // Veilig om vaker aan te roepen: de functie leest altijd de echte stand uit de database
 // en onthoudt wat al gemeld is (customer_notify_state). Een melding vertrekt dus nooit twee keer.

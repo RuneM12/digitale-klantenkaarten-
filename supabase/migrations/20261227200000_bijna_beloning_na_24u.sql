@@ -1,5 +1,5 @@
 -- =====================================================================
--- "Bijna aan uw beloning" pas 24 uur na de laatste stempel (zie 0017)
+-- "Bijna aan uw beloning" pas 24 uur na de laatste stempel (zie 0018)
 --
 -- * customer_notify_state.near_due_at: wanneer de melding mag vertrekken (leeg =
 --   niets gepland). De serverfunctie wallet-sync vult dit in en maakt het leeg.

@@ -27,7 +27,7 @@ export function howToSave(m: Merchant): string {
     `${stamps(t.threshold)} = ${t.title}${i === tiers.length - 1 ? ", daarna begint uw kaart opnieuw" : ""}.`).join("\n");
 }
 
-/** "Bijna aan uw beloning" vertrekt pas zo lang na de laatste stempel, niet terwijl de klant nog aan de kassa staat (zie 0017). */
+/** "Bijna aan uw beloning" vertrekt pas zo lang na de laatste stempel, niet terwijl de klant nog aan de kassa staat (zie 0018). */
 export const NEAR_DELAY_MS = 24 * 60 * 60 * 1000;
 
 export type NotifyState = { last_balance: number; last_credits: number; near_due_at: string | null };

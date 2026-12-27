@@ -1,4 +1,4 @@
-# 0017 – "Bijna aan uw beloning" pas 24 uur na de laatste stempel
+# 0018 – "Bijna aan uw beloning" pas 24 uur na de laatste stempel
 
 **Status:** voorgesteld (27 december 2026)
 

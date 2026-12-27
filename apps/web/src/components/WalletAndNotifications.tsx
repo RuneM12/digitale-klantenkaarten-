@@ -1,9 +1,20 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { customerClient as sb, errorText } from "../lib/supabase";
 import { base64UrlToBytes, isIOS, isStandalone, pushSupported } from "../lib/push";
 
 // Op de klantenpagina: de kaart in Google of Apple Wallet zetten en webmeldingen aanzetten.
 // Beide zijn een keuze van de klant (toestemming per kanaal).
+// Staat de kaart al in Wallet, dan verdwijnt het hele blok: die kaart geeft zelf al meldingen.
+
+/** Staat de kaart van deze klant in de Wallet van dit soort toestel? Bij twijfel: nee, dan blijft de knop staan. */
+async function cardInWallet(slug: string): Promise<boolean> {
+  const { data } = await sb.rpc("customer_wallet_status", { p_slug: slug });
+  if (isIOS) return data?.apple === true;
+  if (data?.google !== true) return false;
+  // Ooit aangevraagd; enkel Google weet of de klant de kaart ook bewaarde.
+  const { data: google } = await sb.functions.invoke("customer-wallet", { body: { action: "google-saved", slug } });
+  return google?.saved === true;
+}
 
 type PushState = "unknown" | "off" | "on" | "blocked" | "busy";
 
@@ -12,6 +23,31 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
   const [push, setPush] = useState<PushState>("unknown");
   const [error, setError] = useState<string | null>(null);
   const [appleReady, setAppleReady] = useState(false);
+  const [inWallet, setInWallet] = useState<boolean | null>(null); // null = nog aan het nakijken
+  const [adding, setAdding] = useState(false);
+
+  const checkWallet = useCallback(() => {
+    cardInWallet(slug).catch(() => false).then(setInWallet);
+  }, [slug]);
+
+  // Bij het openen, en telkens de klant terugkomt op deze pagina (bijvoorbeeld uit Wallet).
+  useEffect(() => {
+    checkWallet();
+    const onVisible = () => { if (document.visibilityState === "visible") checkWallet(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [checkWallet]);
+
+  // Op iPhone schuift Wallet over de pagina zonder ze te verlaten: na de tik twee minuten lang nakijken.
+  useEffect(() => {
+    if (!adding || inWallet) return;
+    const timer = window.setInterval(checkWallet, 4000);
+    const stop = window.setTimeout(() => setAdding(false), 120_000);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(stop);
+    };
+  }, [adding, inWallet, checkWallet]);
 
   useEffect(() => {
     if (!isIOS) return;
@@ -42,6 +78,7 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
     const { data, error } = await sb.functions.invoke("apple-wallet", { body: { action: "pass-link", slug } });
     setWalletBusy(false);
     if (error || !data?.url) return setError("De Wallet-kaart kon niet aangemaakt worden. Probeer het later opnieuw.");
+    setAdding(true);
     window.location.href = data.url;
   }
 
@@ -78,6 +115,19 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
       await sub.unsubscribe();
     }
     setPush("off");
+  }
+
+  if (inWallet === null) return null;
+  // Webmeldingen die al aan staan, moet de klant altijd kunnen uitzetten.
+  if (inWallet) {
+    return push === "on" ? (
+      <section className="card wallet-card">
+        <div className="row-between push-on">
+          <span>🔔 Meldingen staan aan</span>
+          <button className="link" onClick={disablePush}>Uitzetten</button>
+        </div>
+      </section>
+    ) : null;
   }
 
   return (
