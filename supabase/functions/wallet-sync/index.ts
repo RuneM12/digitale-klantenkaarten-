@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     let message: { title: string; body: string } | null = null;
     const near = merchant.stamp_goal - merchant.near_reward_threshold;
     if (customer.reward_credits > state.last_credits) {
-      message = { title: `Gefeliciteerd, ${customer.first_name}!`, body: `Uw stempelkaart bij ${merchant.name} is vol. Uw beloning wacht op u.` };
+      message = { title: `Gefeliciteerd, ${customer.first_name}!`, body: `Uw klantenkaart bij ${merchant.name} is vol. Uw beloning wacht op u.` };
     } else if (merchant.near_reward_threshold > 0 && customer.stamp_balance >= near && state.last_balance < near
                && customer.reward_credits <= state.last_credits) {
       const left = merchant.stamp_goal - customer.stamp_balance;

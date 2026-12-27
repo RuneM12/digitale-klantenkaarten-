@@ -16,6 +16,7 @@ De klant leest nooit rechtstreeks tabellen. Hij werkt enkel via vaste functies: 
 
 ## Gevolgen en vervolg
 
+- Safari op iPhone kan de sessie na 7 dagen zelf wissen. Een toestelcookie vangt dat op, zie [0013](0013-toestel-onthouden.md).
 - Wist de klant zijn browsergegevens of koopt hij een nieuwe gsm, dan is de koppeling weg. Herstel via een e-mailcode volgt in stap 5. Daarom vragen we het e-mailadres aan (optioneel, maar aanbevolen).
 - Hetzelfde e-mailadres kan geen tweede kaart maken bij dezelfde zaak.
 - Online: zet in Supabase **Authentication → Sign In / Providers → Allow anonymous sign-ins** aan. Later kan er een CAPTCHA bij als er misbruik zou zijn.

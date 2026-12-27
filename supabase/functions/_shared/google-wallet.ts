@@ -1,4 +1,4 @@
-// Google Wallet: aanmelden met het serviceaccount en de stempelkaart opbouwen.
+// Google Wallet: aanmelden met het serviceaccount en de klantenkaart opbouwen.
 // De sleutel staat als geheim GOOGLE_WALLET_SA_JSON in Supabase (nooit in de code).
 // Zie https://developers.google.com/wallet/retail/loyalty-cards
 
@@ -94,7 +94,7 @@ export function loyaltyClass(m: Merchant, assetBase: string) {
   return {
     id: classId(m),
     issuerName: m.name,
-    programName: "Stempelkaart",
+    programName: "Klantenkaart",
     programLogo: {
       sourceUri: { uri: logoUrl(m, assetBase) },
       contentDescription: { defaultValue: { language: "nl-BE", value: `Logo ${m.name}` } },
@@ -140,7 +140,7 @@ function websiteButton(url: string) {
 
 /** Links op de kaart: online kaart, en (indien ingesteld) website en reviews van de zaak. */
 export function cardLinks(m: Merchant) {
-  const uris = [{ id: "kaart", uri: `${APP_URL}/s/${m.slug}`, description: "Mijn stempelkaart online" }];
+  const uris = [{ id: "kaart", uri: `${APP_URL}/s/${m.slug}`, description: "Mijn klantenkaart online" }];
   if (m.branding.website_url) uris.push({ id: "website", uri: m.branding.website_url, description: "Bezoek onze website" });
   if (m.branding.review_url) uris.push({ id: "reviews", uri: m.branding.review_url, description: "Laat een review achter" });
   return { uris };
@@ -173,7 +173,7 @@ export async function ensureClass(m: Merchant, assetBase: string): Promise<void>
   const prodLogo = logoUrl(m, APP_URL);
   const curLogo = current.programLogo?.sourceUri?.uri;
   const logoOk = curLogo === prodLogo || curLogo === wanted.programLogo.sourceUri.uri && assetBase !== APP_URL;
-  if (!logoOk || current.issuerName !== m.name || current.hexBackgroundColor !== wanted.hexBackgroundColor) {
+  if (!logoOk || current.programName !== wanted.programName || current.issuerName !== m.name || current.hexBackgroundColor !== wanted.hexBackgroundColor) {
     const { reviewStatus: _r, ...patch } = wanted;
     const up = await walletApi("PATCH", `/loyaltyClass/${encodeURIComponent(id)}`, patch);
     if (!up.ok) console.warn("kaartsoort bijwerken mislukt", up.status, (await up.text()).slice(0, 200));

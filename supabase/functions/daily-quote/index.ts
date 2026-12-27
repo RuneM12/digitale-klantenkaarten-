@@ -13,7 +13,7 @@
 // bijgewerkt is. Lukt een kaart niet, dan blijft ze staan voor de volgende keer.
 import { corsHeaders, json } from "../_shared/cors.ts";
 import { asAdmin, loadCustomer, loadMerchant } from "../_shared/admin.ts";
-import { updateObject } from "../_shared/google-wallet.ts";
+import { APP_URL, ensureClass, updateObject } from "../_shared/google-wallet.ts";
 import { loadConfig, pushUpdate } from "../_shared/apple-wallet.ts";
 import { belgianDate } from "../_shared/quotes.ts";
 
@@ -46,6 +46,10 @@ Deno.serve(async (req) => {
     if (error) throw error;
 
     const cfg = passes.some((p) => p.platform === "apple") ? await loadConfig(admin) : null;
+    // Naam, logo en kleur staan op de kaartsoort, niet op de kaart zelf. Lukt dat niet, dan gaan de kaarten toch door.
+    if (passes.some((p) => p.platform === "google")) {
+      await ensureClass(merchant, APP_URL).catch((e) => console.warn("kaartsoort bijwerken mislukt", merchant.id, e));
+    }
     let updated = 0, failed = 0;
     const one = async (p: { customer_id: string; platform: string; offer_until: string | null }) => {
       try {

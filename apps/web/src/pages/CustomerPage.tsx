@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { BirthdayInput, emptyBirthday, parseBirthday, type BirthdayParts } from "../components/BirthdayInput";
 import { useParams, useSearchParams } from "react-router-dom";
 import { customerClient as sb, errorText } from "../lib/supabase";
+import { rememberDevice } from "../lib/device";
 import { StampGrid } from "../components/StampGrid";
 import { TextLogo } from "../components/TextLogo";
 import { CustomerLanding } from "../components/CustomerLanding";
@@ -79,8 +80,15 @@ export function CustomerPage() {
           setNotice({ kind: "error", text: "Kon geen verbinding maken. Probeer het zo meteen opnieuw." });
           return;
         }
+        // Nieuwe sessie: misschien vergat de browser de vorige. De toestelcookie haalt de kaart dan terug.
+        await rememberDevice();
       }
-      const loaded = await loadCard();
+      let loaded = await loadCard();
+      if (s.session) {
+        // Bekende kaart: cookie zetten of verlengen, zonder te wachten. Geen kaart: nog eens proberen terughalen.
+        if (loaded) rememberDevice();
+        else if (await rememberDevice()) loaded = await loadCard();
+      }
       if (loaded) sb.rpc("customer_offer", { p_slug: slug }).then(({ data }) => setOffer(data as Offer | null));
     })();
   }, [slug, loadCard]);
@@ -163,7 +171,7 @@ export function CustomerPage() {
         {notice && <p className={`notice ${notice.kind}`} role="status">{notice.text}</p>}
 
         {card === undefined && <p className="center muted">Laden…</p>}
-        {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={setCard} />}
+        {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={(c) => { setCard(c); rememberDevice(); }} />}
         {card && (
           <>
             {offer && <OfferCard offer={offer} color={color} />}

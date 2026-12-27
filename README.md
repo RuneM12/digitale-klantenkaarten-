@@ -46,7 +46,7 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 
 **Stap 4 (Wallet-kaart en meldingen)**, deel 1 is klaar:
 
-- Google Wallet: de klant tikt op "Toevoegen aan Google Wallet" en krijgt de stempelkaart van de zaak in zijn Wallet. Na elke stempel past de kaart zich vanzelf aan (database-trigger `customers_wallet_sync` → serverfunctie `wallet-sync`).
+- Google Wallet: de klant tikt op "Toevoegen aan Google Wallet" en krijgt de klantenkaart van de zaak in zijn Wallet. Na elke stempel past de kaart zich vanzelf aan (database-trigger `customers_wallet_sync` → serverfunctie `wallet-sync`).
 - Webmeldingen: "Meldingen aanzetten" op de klantenpagina. Op een iPhone eerst "Zet op beginscherm" (iOS 16.4 of nieuwer). Het sleutelpaar maakt de serverfunctie zelf aan; het staat in de tabel `push_vapid` en komt nooit in de code.
 - Automatische meldingen: "bijna aan uw beloning" (zodra de klant de drempel haalt) en "gefeliciteerd" (bij een volle kaart). Elke melding vertrekt maar één keer.
 - Bericht naar alle klanten vanuit het Overzicht (eigenaar of beheerder), max. 1 per dag. Gaat via de Wallet-kaart en via webmeldingen. De tekst staat in de melding zelf, en daarna op de kaart en bovenaan de klantenpagina zolang de zaak kiest. Zie [0009](docs/decisions/0009-aanbieding-zichtbaar.md).

@@ -35,7 +35,7 @@ function pkpass(bytes: Uint8Array, updated: Date): Response {
   return new Response(bytes.slice().buffer as ArrayBuffer, {
     headers: {
       "Content-Type": "application/vnd.apple.pkpass",
-      "Content-Disposition": 'attachment; filename="stempelkaart.pkpass"',
+      "Content-Disposition": 'attachment; filename="klantenkaart.pkpass"',
       "Last-Modified": updated.toUTCString(),
       "Cache-Control": "no-store",
     },
@@ -134,7 +134,7 @@ Deno.serve(async (req) => {
       const q = new URL(req.url).searchParams;
       const exp = Number(q.get("e") ?? "0");
       if (!UUID_RE.test(serial) || !exp || exp < Date.now() / 1000) {
-        return new Response("Deze link is verlopen. Probeer opnieuw via uw stempelkaart.", { status: 410 });
+        return new Response("Deze link is verlopen. Probeer opnieuw via uw klantenkaart.", { status: 410 });
       }
       const pass = await passFor(admin, serial);
       if (!pass || (await downloadSig(pass.auth_token, serial, exp)) !== q.get("s")) {
