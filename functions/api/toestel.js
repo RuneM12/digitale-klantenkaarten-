@@ -2,7 +2,7 @@
 //
 // Herkent de gsm van een klant opnieuw als de browser zijn sessie vergat (Safari wist opslag die
 // JavaScript zette na 7 dagen zonder bezoek). De cookie wordt door de server gezet en is HttpOnly:
-// JavaScript kan ze niet lezen. De database bewaart enkel een hash. Zie docs/decisions/0013.
+// JavaScript kan ze niet lezen. De database bewaart enkel een hash. Zie docs/decisions/0014.
 const COOKIE = "__Host-toestel";
 const MAX_AGE = 400 * 24 * 60 * 60; // 400 dagen, het maximum dat browsers toelaten
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;

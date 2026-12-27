@@ -16,4 +16,4 @@ Elke beslissing krijgt een kort bestand: wat we kozen, waarom, en wat het altern
 | [0010](0010-melding-nieuwe-aanvraag.md) | Melding aan de zaak bij elke nieuwe aanvraag | voorgesteld |
 | [0011](0011-websiteknop-wallet.md) | Websiteknop bij de Wallet-kaart | voorgesteld |
 | [0012](0012-welkomstmail.md) | Welkomstmail per zaak | voorgesteld |
-| [0013](0013-toestel-onthouden.md) | Vaste klant blijven herkennen met een toestelcookie | voorgesteld |
+| [0014](0014-toestel-onthouden.md) | Vaste klant blijven herkennen met een toestelcookie | voorgesteld |
