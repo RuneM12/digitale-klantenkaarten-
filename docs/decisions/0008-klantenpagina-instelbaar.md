@@ -9,7 +9,7 @@
 - Een knop zonder link of gegevens blijft verborgen. Sparen kan niet uit, anders geraakt niemand bij zijn kaart.
 - Een vaste klant ziet bij elke scan eerst deze pagina, met zijn stand in de eerste knop ("Mijn klantenkaart, 8 van 10 stempels"). Dat geldt ook als de zaak sparen lager in de volgorde zette (beslist door Rune, 26 december 2026).
 - Staat er nog een aanvraag open aan de kassa, dan toont die eerste knop het nummer. Tot 26 december opende dan meteen de stempelkaart.
-- De knop heet "Mijn klantenkaart" en niet "stempelkaart", omdat de kaart ook dient voor meldingen en aanbiedingen (beslist door Rune, 27 december 2026). Een nieuwe klant ziet standaard "Maak mijn digitale klantenkaart aan", op de eerste knop en onder het formulier.
+- De knop heet "Mijn klantenkaart" en niet "stempelkaart", omdat de kaart ook dient voor meldingen en aanbiedingen (beslist door Rune, 27 december 2026). Een nieuwe klant ziet standaard "Digitale klantenkaart aanmaken", op de eerste knop en onder het formulier.
 
 **Anonieme feedback**
 

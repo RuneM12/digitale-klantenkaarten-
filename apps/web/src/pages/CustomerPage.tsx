@@ -391,7 +391,7 @@ function RegisterForm({ slug, merchant, color, onDone }: {
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" className="big" style={{ background: color }} disabled={busy}>
-          {busy ? "Bezig…" : "Maak mijn digitale klantenkaart aan"}
+          {busy ? "Bezig…" : "Digitale klantenkaart aanmaken"}
         </button>
       </form>
     </section>
