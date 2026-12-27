@@ -28,15 +28,15 @@ export function CustomerLanding({ name, isDemo, branding, page, card, offer, not
 
   function text(key: ButtonKey, own: string | undefined): { label: string; sub?: string } {
     if (key !== "sparen" || card === null) return { label: own ?? BUTTONS[key].label };
-    if (card === undefined) return { label: "Stempelkaart" };
+    if (card === undefined) return { label: "Klantenkaart" };
     if (card.pending_request_id) {
       return {
-        label: card.pending_number != null ? `Uw nummer is ${card.pending_number}` : "Mijn stempelkaart",
+        label: card.pending_number != null ? `Uw nummer is ${card.pending_number}` : "Mijn klantenkaart",
         sub: "Wacht op bevestiging aan de kassa",
       };
     }
     return {
-      label: "Mijn stempelkaart",
+      label: "Mijn klantenkaart",
       sub: `${card.stamp_balance} van ${card.stamp_goal} stempels${card.reward_credits > 0 ? " · beloning klaar" : ""}`,
     };
   }

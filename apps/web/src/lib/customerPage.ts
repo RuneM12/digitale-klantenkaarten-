@@ -23,7 +23,7 @@ export type PageBranding = {
 };
 
 export const BUTTONS: Record<ButtonKey, { name: string; label: string }> = {
-  sparen: { name: "Sparen", label: "Start met sparen" },
+  sparen: { name: "Sparen", label: "Maak mijn digitale klantenkaart aan" },
   menu: { name: "Menu of aanbod", label: "Bekijk het menu" },
   wifi: { name: "Wifi", label: "Verbind met de wifi" },
   feedback: { name: "Anonieme feedback", label: "Geef anoniem feedback" },

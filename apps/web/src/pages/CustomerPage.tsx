@@ -35,7 +35,7 @@ type Notice = { kind: "success" | "info" | "error"; text: string } | null;
 // Schermen achter de knoppen, in de link als ?scherm=… zodat de terugknop van de gsm werkt.
 const SCREENS: ButtonKey[] = ["sparen", "wifi", "feedback"];
 
-// De klantenpagina: opent wanneer de klant het QR-bordje scant. Eerst de knoppen, daarachter de stempelkaart.
+// De klantenpagina: opent wanneer de klant het QR-bordje scant. Eerst de knoppen, daarachter de klantenkaart.
 // Geen app en geen wachtwoord: de gsm krijgt een anonieme sessie die onthouden wordt.
 export function CustomerPage() {
   const { slug = "" } = useParams();
@@ -391,7 +391,7 @@ function RegisterForm({ slug, merchant, color, onDone }: {
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" className="big" style={{ background: color }} disabled={busy}>
-          {busy ? "Bezig…" : "Kaart aanmaken"}
+          {busy ? "Bezig…" : "Maak mijn digitale klantenkaart aan"}
         </button>
       </form>
     </section>
