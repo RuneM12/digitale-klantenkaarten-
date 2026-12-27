@@ -18,3 +18,4 @@ Elke beslissing krijgt een kort bestand: wat we kozen, waarom, en wat het altern
 | [0012](0012-welkomstmail.md) | Welkomstmail per zaak | voorgesteld |
 | [0013](0013-welkomstcadeau-kassa.md) | Welkomstcadeau zichtbaar aan de kassa | voorgesteld |
 | [0016](0016-beloningen-per-stand.md) | Meerdere beloningen op één kaart, stempels volgens het bedrag | voorgesteld |
+| [0017](0017-bijna-beloning-na-24u.md) | "Bijna aan uw beloning" pas 24 uur na de laatste stempel | voorgesteld |
