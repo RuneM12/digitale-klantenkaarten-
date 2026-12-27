@@ -92,9 +92,9 @@ $mail$Hallo {{voornaam}},
 Bedankt voor je aanmelding bij {{zaak}}! Je digitale klantenkaart is actief en je zit vanaf nu in ons loyaliteitsprogramma.
 
 **Hoe werkt het?**
-- Bij elke aankoop krijg je punten op je klantenkaart
-- Je punten zie je altijd op je Wallet-kaart op je gsm
-- Spaar punten en wissel ze in voor kortingen en gratis producten
+- Bij elke aankoop kan je stempels verdienen
+- Je stempels zie je altijd op je Wallet-kaart op je gsm
+- Spaar stempels en wissel ze in voor kortingen en gratis producten
 
 **Wat zit erin voor jou?**
 - Extra kortingen op speciale dagen en je verjaardag
