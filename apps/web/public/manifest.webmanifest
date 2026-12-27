@@ -1,6 +1,6 @@
 {
-  "name": "Mijn stempelkaart",
-  "short_name": "Stempelkaart",
+  "name": "Mijn klantenkaart",
+  "short_name": "Klantenkaart",
   "description": "Uw digitale klantenkaart",
   "display": "standalone",
   "background_color": "#F7F1E6",

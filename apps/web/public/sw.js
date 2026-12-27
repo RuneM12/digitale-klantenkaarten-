@@ -1,12 +1,12 @@
 // Service worker voor webmeldingen, op de klantenpagina en in de handelaarsapp (/app).
-// Toont een melding die de server stuurt, en opent bij een tik de stempelkaart of de kassa.
+// Toont een melding die de server stuurt, en opent bij een tik de klantenkaart of de kassa.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
-  const title = data.title || "Uw stempelkaart";
+  const title = data.title || "Uw klantenkaart";
   event.waitUntil(self.registration.showNotification(title, {
     body: data.body || "",
     icon: "/icon-192.png",

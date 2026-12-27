@@ -123,7 +123,7 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
           <ol>
             <li>Tik onderaan op het deelicoon (het vierkantje met een pijl omhoog).</li>
             <li>Kies <strong>Zet op beginscherm</strong>.</li>
-            <li>Open de stempelkaart via het nieuwe icoon en tik op <strong>Meldingen aanzetten</strong>.</li>
+            <li>Open de klantenkaart via het nieuwe icoon en tik op <strong>Meldingen aanzetten</strong>.</li>
           </ol>
         </div>
       ) : null}
