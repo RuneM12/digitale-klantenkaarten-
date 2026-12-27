@@ -57,6 +57,8 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 
 **Welkomstmail** (optie per zaak, standaard uit): zodra een nieuwe klant op "Toevoegen aan Wallet" tikt, krijgt hij één mail in de huisstijl van de zaak (database-trigger `wallet_passes_welcome_mail` → serverfunctie `welcome-mail` → Resend). De tekst staat in `merchant_welcome_mail`. Nodig in Supabase: de secrets `RESEND_API_KEY` en `MAIL_FROM`. Zie [0012](docs/decisions/0012-welkomstmail.md).
 
+**Welkomstcadeau** (per zaak, `merchants.welcome_gift`): een nieuwe klant met een Wallet-kaart heeft één keer een cadeau tegoed. De kassa en de klantfiche tonen het tot iemand op "Meegegeven" tikt; daarna staat het in het logboek. Zie [0013](docs/decisions/0013-welkomstcadeau-kassa.md).
+
 **Huisstijl per zaak**: in het beheerscherm (/admin) heeft elke zaak een knop **Huisstijl**. Daar laad je het logo op (PNG/JPG/WebP, max. 2 MB, opslag `logos` in Supabase), kies je vier kleuren, een slogan, een tekstlogo (als er geen afbeelding is) en de naam van de beloning, met een voorbeeld van de klantenpagina en de Wallet-kaart. Bewaren werkt ook meteen de Google Wallet-kaartsoort bij. Enkel voor de platformbeheerder met tweestapsverificatie.
 
 **Klantenpagina per zaak**: in /admin heeft elke zaak een knop **Klantenpagina**. Daar stel je de omslagfoto, het logo, de slogan en de knoppen in (sparen, menu, wifi, anonieme feedback, Google-review): aan of uit, volgorde, tekst en link, met een live voorbeeld. Een knop zonder link of gegevens blijft verborgen. De zaakvoerder leest de anonieme feedback onder Overzicht. Zie [0008](docs/decisions/0008-klantenpagina-instelbaar.md).

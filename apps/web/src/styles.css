@@ -90,6 +90,9 @@ a.button.secondary { background: #fff; color: #1f2937; border: 1px solid #d1d5db
 .count-buttons input { width: 80px; }
 .reward-tag { margin-top: 0.35rem; font-size: 0.9rem; color: #92400e; }
 
+.gift-tag { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.5rem; padding: 0.5rem 0.75rem;
+  border-radius: 8px; background: #fef3c7; color: #78350f; font-size: 0.95rem; }
+
 .customer { min-height: 100vh; }
 .customer-head { color: #fff; padding: 1.75rem 1.25rem 2.5rem; text-align: center; position: relative; }
 .customer-head h1 { font-size: 1.6rem; margin: 0; }
