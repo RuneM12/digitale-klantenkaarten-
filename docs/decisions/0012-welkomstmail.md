@@ -17,7 +17,7 @@ Een nieuwe klant hoorde na het aanmelden niets meer van de zaak. Lucky Meat wil 
 
 **Grenzen**
 
-- Google meldt niet of de klant de kaart echt bewaarde; we weten enkel dat hij op de knop tikte. Voor Apple gebruiken we hetzelfde moment.
+- De mail vertrekt bij de tik op de knop, dus ook als de klant de kaart daarna niet bewaart. De welkomstmelding wacht wel op het bewaren, zie [0015](0015-welkomstmelding-wallet.md).
 - Zonder e-mailadres (het veld is niet verplicht) vertrekt er geen mail.
 - De mail bevestigt de aanmelding. Voor latere reclamemails is een aparte toestemming nodig; die vragen we nog niet.
 - Het welkomstcadeau aan de kassa staat los van de mail, zie [0013](0013-welkomstcadeau-kassa.md).

@@ -57,6 +57,8 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 
 **Welkomstmail** (optie per zaak, standaard uit): zodra een nieuwe klant op "Toevoegen aan Wallet" tikt, krijgt hij één mail in de huisstijl van de zaak (database-trigger `wallet_passes_welcome_mail` → serverfunctie `welcome-mail` → Resend). De tekst staat in `merchant_welcome_mail`. Nodig in Supabase: de secrets `RESEND_API_KEY` en `MAIL_FROM`. Zie [0012](docs/decisions/0012-welkomstmail.md).
 
+**Welkomstmelding via Wallet** (optie per zaak, standaard uit): zodra een nieuwe klant de kaart bewaarde, krijgt hij één melding op zijn gsm. Apple: de iPhone registreert zich bij `apple-wallet`. Google: de callback op de kaartsoort roept `wallet-welcome` aan (online zetten zónder JWT-controle). De tekst staat in `merchant_welcome_push`. Zie [0015](docs/decisions/0015-welkomstmelding-wallet.md).
+
 **Welkomstcadeau** (per zaak, `merchants.welcome_gift`): een nieuwe klant met een Wallet-kaart heeft één keer een cadeau tegoed. De kassa en de klantfiche tonen het tot iemand op "Meegegeven" tikt; daarna staat het in het logboek. Zie [0013](docs/decisions/0013-welkomstcadeau-kassa.md).
 
 **Beloningen per zaak**: 1 tot 5 beloningen, elk bij een aantal stempels, en optioneel een bedrag per stempel (bv. € 25). De kassa tikt dan het aankoopbedrag in en de app rekent de stempels uit. Instellen in /admin → Huisstijl. Zie [0016](docs/decisions/0016-beloningen-per-stand.md).

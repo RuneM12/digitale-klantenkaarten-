@@ -22,6 +22,7 @@ import {
   publicStatus, randomToken, UserError,
 } from "../_shared/apple-wallet.ts";
 import { belgianDate } from "../_shared/quotes.ts";
+import { sendWelcomePush } from "../_shared/welcome-push.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -46,6 +47,15 @@ async function passFor(admin: ReturnType<typeof asAdmin>, customerId: string) {
   const { data } = await admin.from("wallet_passes").select("customer_id, auth_token, last_message, offer_title, offer_text, offer_until, synced_at, created_at")
     .eq("customer_id", customerId).eq("platform", "apple").maybeSingle();
   return data as (ApplePass & { created_at: string }) | null;
+}
+
+/** Na het antwoord aan de iPhone: eerst moet die de kaart helemaal bewaard hebben. */
+function welcomeSoon(admin: ReturnType<typeof asAdmin>, customerId: string) {
+  const task = new Promise((r) => setTimeout(r, 5000))
+    .then(() => sendWelcomePush(admin, customerId, "apple"))
+    .catch((e) => console.error("welkomstmelding mislukt", e));
+  // @ts-ignore: EdgeRuntime bestaat enkel op Supabase
+  EdgeRuntime.waitUntil(task);
 }
 
 const updatedAt = (p: { synced_at: string | null; created_at: string }) =>
@@ -99,6 +109,7 @@ Deno.serve(async (req) => {
             .eq("device_id", device).eq("customer_id", serial).maybeSingle();
           await admin.from("apple_registrations").upsert({ device_id: device, customer_id: serial, push_token: pushToken },
             { onConflict: "device_id,customer_id" });
+          if (!existing) welcomeSoon(admin, serial);
           return new Response(null, { status: existing ? 200 : 201 });
         }
         if (req.method === "DELETE") {

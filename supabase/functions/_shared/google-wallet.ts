@@ -100,6 +100,12 @@ function logoUrl(m: Merchant, assetBase: string): string {
   return m.branding.wallet_logo_url ?? m.branding.logo_url ?? `${assetBase}/icon-512.png`;
 }
 
+/** Google laat hier weten dat een klant zijn kaart bewaarde. Google eist https, dus lokaal niet. */
+function callbackUrl(): string | undefined {
+  const base = Deno.env.get("SUPABASE_URL") ?? "";
+  return base.startsWith("https://") ? `${base}/functions/v1/wallet-welcome` : undefined;
+}
+
 export function loyaltyClass(m: Merchant, assetBase: string) {
   return {
     id: classId(m),
@@ -113,6 +119,7 @@ export function loyaltyClass(m: Merchant, assetBase: string) {
     reviewStatus: "UNDER_REVIEW",
     multipleDevicesAndHoldersAllowedStatus: "ONE_USER_ALL_DEVICES",
     localizedIssuerName: { defaultValue: { language: "nl-BE", value: m.name } },
+    ...(callbackUrl() ? { callbackOptions: { url: callbackUrl() } } : {}),
   };
 }
 
@@ -186,7 +193,8 @@ export async function ensureClass(m: Merchant, assetBase: string): Promise<void>
   const prodLogo = logoUrl(m, APP_URL);
   const curLogo = current.programLogo?.sourceUri?.uri;
   const logoOk = curLogo === prodLogo || curLogo === wanted.programLogo.sourceUri.uri && assetBase !== APP_URL;
-  if (!logoOk || current.issuerName !== m.name || current.hexBackgroundColor !== wanted.hexBackgroundColor) {
+  const callbackOk = !callbackUrl() || current.callbackOptions?.url === callbackUrl();
+  if (!callbackOk || !logoOk || current.issuerName !== m.name || current.hexBackgroundColor !== wanted.hexBackgroundColor) {
     const { reviewStatus: _r, ...patch } = wanted;
     const up = await walletApi("PATCH", `/loyaltyClass/${encodeURIComponent(id)}`, patch);
     if (!up.ok) console.warn("kaartsoort bijwerken mislukt", up.status, (await up.text()).slice(0, 200));
