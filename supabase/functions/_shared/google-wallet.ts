@@ -4,6 +4,7 @@
 
 import { APP_URL } from "./app-url.ts";
 import { quoteOfTheDay } from "./quotes.ts";
+import { howToSave, nextTier, readyText, type Tier } from "./rewards.ts";
 
 export { APP_URL };
 
@@ -18,13 +19,22 @@ export type Merchant = {
   name: string;
   stamp_goal: number;
   near_reward_threshold: number;
+  /** 1 stempel per volle schijf van dit bedrag; null = de kassa kiest zelf. */
+  euro_per_stamp?: number | null;
+  /** Beloningen van laag naar hoog; de laatste hoort bij de volle kaart. */
+  tiers?: Tier[];
   branding: {
     primary_color?: string; accent_color?: string; highlight_color?: string;
     tagline?: string; wallet_logo_url?: string; logo_url?: string;
     website_url?: string; review_url?: string; daily_quote?: boolean;
   };
 };
-export type Customer = { id: string; first_name: string; stamp_balance: number; reward_credits: number };
+export type Customer = {
+  id: string; first_name: string; stamp_balance: number; reward_credits: number;
+  /** Verdiende beloningen die nog openstaan, oudste eerst. */
+  rewards?: string[];
+  welcome_gift?: string | null;
+};
 
 function serviceAccount(): ServiceAccount {
   const raw = Deno.env.get("GOOGLE_WALLET_SA_JSON");
@@ -115,7 +125,9 @@ export function loyaltyClass(m: Merchant, assetBase: string) {
 
 /** De velden van de kaart die veranderen bij elke stempel. */
 export function cardState(m: Merchant, c: Customer) {
-  const toGo = m.stamp_goal - c.stamp_balance;
+  const next = nextTier(m, c.stamp_balance);
+  const toGo = next.threshold - c.stamp_balance;
+  const ready = readyText(c);
   return {
     loyaltyPoints: {
       label: "Stempels",
@@ -123,15 +135,16 @@ export function cardState(m: Merchant, c: Customer) {
     },
     secondaryLoyaltyPoints: {
       label: "Beloning tegoed",
-      balance: { int: c.reward_credits },
+      balance: { int: c.reward_credits + (c.welcome_gift ? 1 : 0) },
     },
     textModulesData: [{
       id: "status",
-      header: c.reward_credits > 0 ? "Uw beloning wacht op u" : "Nog te sparen",
-      body: c.reward_credits > 0
-        ? "Toon deze kaart aan de kassa om uw beloning in te wisselen."
-        : `Nog ${toGo} ${toGo === 1 ? "stempel" : "stempels"} tot uw beloning.`,
-    }, ...(m.branding.daily_quote ? [{ id: "quote", header: "Quote van de dag", body: quoteOfTheDay() }] : [])],
+      header: ready ? "Klaar voor u" : "Nog te sparen",
+      body: ready
+        ? `${ready}. Toon deze kaart aan de kassa${c.welcome_gift ? " bij uw aankoop" : ""}.`
+        : `Nog ${toGo} ${toGo === 1 ? "stempel" : "stempels"} tot ${next.title}.`,
+    }, ...((m.tiers?.length ?? 0) > 1 ? [{ id: "spaar", header: "Zo spaart u", body: howToSave(m) }] : []),
+    ...(m.branding.daily_quote ? [{ id: "quote", header: "Quote van de dag", body: quoteOfTheDay() }] : [])],
     linksModuleData: cardLinks(m),
     ...(m.branding.website_url ? { appLinkData: websiteButton(m.branding.website_url) } : {}),
   };

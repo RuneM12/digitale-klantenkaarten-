@@ -19,6 +19,9 @@ export type Branding = {
   logo_text?: LogoText;
 };
 
+/** Beloning bij een aantal stempels. De laatste hoort altijd bij de volle kaart. */
+type Reward = { threshold: string; title: string };
+
 type Props = {
   merchant: { id: string; slug: string; name: string };
   onClose: () => void;
@@ -27,7 +30,10 @@ type Props = {
 export function BrandingEditor({ merchant, onClose }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [b, setB] = useState<Branding>({});
-  const [reward, setReward] = useState("");
+  const [goal, setGoal] = useState(10);
+  const [rewards, setRewards] = useState<Reward[]>([]);
+  const [euro, setEuro] = useState("");
+  const [gift, setGift] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +42,13 @@ export function BrandingEditor({ merchant, onClose }: Props) {
   useEffect(() => {
     supabase.rpc("public_merchant", { p_slug: merchant.slug }).then(({ data }) => {
       setB((data?.branding as Branding) ?? {});
-      setReward(data?.reward_title ?? "");
+      const full = String(data?.stamp_goal ?? 10);
+      const tiers = ((data?.rewards ?? []) as { threshold: number; title: string }[])
+        .map((r) => ({ threshold: String(r.threshold), title: r.title }));
+      setGoal(Number(full));
+      setRewards(tiers.length ? tiers : [{ threshold: full, title: "" }]);
+      setGift(data?.welcome_gift ?? "");
+      setEuro(String(data?.euro_per_stamp ?? ""));
       setLoaded(true);
     });
   }, [merchant.slug]);
@@ -63,11 +75,17 @@ export function BrandingEditor({ merchant, onClose }: Props) {
     setError(null);
     setInfo(null);
     const { error: saveError } = await supabase.rpc("admin_set_branding", {
-      p_merchant_id: merchant.id, p_branding: b, p_reward_title: reward || null,
+      p_merchant_id: merchant.id, p_branding: b,
     });
-    if (saveError) {
+    const { error: rewardError } = saveError ? { error: saveError } : await supabase.rpc("admin_set_rewards", {
+      p_merchant_id: merchant.id,
+      p_rewards: rewards.map((r) => ({ threshold: Number(r.threshold), title: r.title })),
+      p_welcome_gift: gift || null,
+      p_euro_per_stamp: euro ? Number(euro) : null,
+    });
+    if (rewardError) {
       setBusy(false);
-      return setError(errorText(saveError, "Bewaren mislukt."));
+      return setError(errorText(rewardError, "Bewaren mislukt."));
     }
     const synced = await syncWalletCards(merchant.id);
     setBusy(false);
@@ -81,6 +99,9 @@ export function BrandingEditor({ merchant, onClose }: Props) {
   const primary = b.primary_color ?? "#334155";
   const accent = b.accent_color ?? "#f1f5f9";
   const highlight = b.highlight_color ?? primary;
+  // Voorbeeldkaart met 7 van de 10 stempels
+  const next = rewards.find((r) => Number(r.threshold) > 7);
+  const previewNext = { threshold: Number(next?.threshold ?? 10), title: next?.title || "uw beloning" };
 
   return (
     <section className="card branding-editor">
@@ -161,11 +182,42 @@ export function BrandingEditor({ merchant, onClose }: Props) {
               <span className="muted small"> Elke ochtend een nieuwe zin, zonder melding. Op een iPhone staat hij op de achterkant van de kaart.</span>
             </span>
           </label>
-          <label>
-            Beloning bij een volle kaart
-            <input maxLength={80} value={reward} placeholder="bv. 1 gratis brood naar keuze"
-                   onChange={(e) => setReward(e.target.value)} />
-          </label>
+          <fieldset className="stack">
+            <legend>Beloningen</legend>
+            <label>
+              Welkomstcadeau <span className="muted small">(optioneel, één keer bij de eerste aankoop met een Wallet-kaart)</span>
+              <input maxLength={80} value={gift} placeholder="bv. 1 gratis koffie" onChange={(e) => setGift(e.target.value)} />
+            </label>
+            <label>
+              Bedrag per stempel in euro <span className="muted small">(leeg = de kassa kiest zelf het aantal stempels)</span>
+              <input inputMode="numeric" value={euro} placeholder="bv. 25"
+                     onChange={(e) => setEuro(e.target.value.replace(/\D/g, ""))} />
+            </label>
+            <div className="reward-rows">
+              <span className="muted small">Aantal stempels en beloning. Bij {goal} stempels is de kaart vol en begint ze opnieuw.</span>
+              {rewards.map((r, i) => {
+                const last = i === rewards.length - 1;
+                const change = (v: Partial<Reward>) => setRewards(rewards.map((x, j) => (j === i ? { ...x, ...v } : x)));
+                return (
+                  <div key={i} className="row">
+                    <input aria-label="Aantal stempels" inputMode="numeric" required disabled={last} value={r.threshold}
+                           onChange={(e) => change({ threshold: e.target.value.replace(/\D/g, "") })} />
+                    <input aria-label="Beloning" required minLength={2} maxLength={80} value={r.title}
+                           placeholder="bv. 1 gratis brood naar keuze" onChange={(e) => change({ title: e.target.value })} />
+                    {!last && (
+                      <button type="button" className="link" onClick={() => setRewards(rewards.filter((_, j) => j !== i))}>Weg</button>
+                    )}
+                  </div>
+                );
+              })}
+              {rewards.length < 5 && (
+                <button type="button" className="link"
+                        onClick={() => setRewards([...rewards.slice(0, -1), { threshold: "", title: "" }, ...rewards.slice(-1)])}>
+                  + Tussentijdse beloning
+                </button>
+              )}
+            </div>
+          </fieldset>
 
           {error && <p className="error" role="alert">{error}</p>}
           {info && <p className="info" role="status">{info}</p>}
@@ -186,7 +238,7 @@ export function BrandingEditor({ merchant, onClose }: Props) {
                   </span>
                 ))}
               </div>
-              <p className="small muted center-text">Nog 3 tot {reward ? reward.toLowerCase() : "uw beloning"}.</p>
+              <p className="small muted center-text">Nog {previewNext.threshold - 7} tot {previewNext.title.toLowerCase()}.</p>
             </div>
             <div className="preview-button" style={{ background: primary }}>Stempel aanvragen</div>
           </div>

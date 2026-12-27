@@ -1,5 +1,5 @@
 -- =====================================================================
--- Welkomstmelding via de Wallet-kaart (zie 0015) en nieuwe tekst welkomstmail
+-- Welkomstmelding via de Wallet-kaart (zie 0015)
 --
 -- * merchant_welcome_push: titel en tekst per zaak, standaard uit. Enkel de
 --   platformbeheerder zet ze aan of uit (admin_set_welcome_push).
@@ -78,31 +78,8 @@ revoke all on function public.claim_welcome_push(uuid, text) from public, anon, 
 grant execute on function public.claim_welcome_push(uuid, text) to service_role;
 
 -- ---------------------------------------------------------------------
--- Lucky Meat: melding (nog uit) en de nieuwe tekst van de welkomstmail
+-- Lucky Meat (nog uit)
 -- ---------------------------------------------------------------------
 insert into public.merchant_welcome_push (merchant_id, title, body)
 select id, 'Welkom!', 'Doe een aankoop en krijg een gratis entrecôte burger.'
   from public.merchants where slug = 'lucky-meat';
-
-update public.merchant_welcome_mail w
-   set subject = 'Welkom bij {{zaak}}, {{voornaam}}!',
-       body =
-$mail$Hallo {{voornaam}},
-
-Bedankt voor je aanmelding bij {{zaak}}! Je digitale klantenkaart is actief en je zit vanaf nu in ons loyaliteitsprogramma.
-
-**Hoe werkt het?**
-- Bij elke aankoop kan je stempels verdienen
-- Je stempels zie je altijd op je Wallet-kaart op je gsm
-- Spaar stempels en wissel ze in voor kortingen en gratis producten
-
-**Wat zit erin voor jou?**
-- Extra kortingen op speciale dagen en je verjaardag
-- Als eerste op de hoogte van nieuwe producten en acties
-- Beloningen sparen via je digitale klantenkaart
-
-**En om het te vieren:** bij je eerste aankoop met je digitale klantenkaart krijg je een gratis entrecôte burger cadeau! Toon gewoon je klantenkaart aan de kassa.
-
-Tot snel bij {{zaak}}!$mail$
-  from public.merchants m
- where m.id = w.merchant_id and m.slug = 'lucky-meat';

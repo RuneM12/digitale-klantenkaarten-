@@ -49,13 +49,6 @@ async function passFor(admin: ReturnType<typeof asAdmin>, customerId: string) {
   return data as (ApplePass & { created_at: string }) | null;
 }
 
-/** Naam van de beloning van de zaak, voor op de kaart. */
-async function rewardTitle(admin: ReturnType<typeof asAdmin>, merchantId: string): Promise<string | undefined> {
-  const { data } = await admin.from("rewards").select("title").eq("merchant_id", merchantId).eq("active", true)
-    .order("threshold").limit(1).maybeSingle();
-  return data?.title ?? undefined;
-}
-
 /** Na het antwoord aan de iPhone: eerst moet die de kaart helemaal bewaard hebben. */
 function welcomeSoon(admin: ReturnType<typeof asAdmin>, customerId: string) {
   const task = new Promise((r) => setTimeout(r, 5000))
@@ -134,7 +127,7 @@ Deno.serve(async (req) => {
         }
         const customer = await loadCustomer(admin, serial);
         const merchant = await loadMerchant(admin, customer.merchant_id);
-        return pkpass(await buildPass(cfg, merchant, customer, pass, await rewardTitle(admin, merchant.id)), updated);
+        return pkpass(await buildPass(cfg, merchant, customer, pass), updated);
       }
       return new Response(null, { status: 404 });
     }
@@ -154,7 +147,7 @@ Deno.serve(async (req) => {
       const cfg = await loadConfig(admin);
       const customer = await loadCustomer(admin, serial);
       const merchant = await loadMerchant(admin, customer.merchant_id);
-      return pkpass(await buildPass(cfg, merchant, customer, pass, await rewardTitle(admin, merchant.id)), updatedAt(pass));
+      return pkpass(await buildPass(cfg, merchant, customer, pass), updatedAt(pass));
     }
 
     // ------------------------------------------------------------------ Acties vanuit de webapp

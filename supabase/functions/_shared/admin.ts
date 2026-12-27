@@ -19,14 +19,19 @@ export function asAdmin(): SupabaseClient {
 
 export async function loadMerchant(admin: SupabaseClient, id: string): Promise<Merchant> {
   const { data, error } = await admin.from("merchants")
-    .select("id, slug, name, stamp_goal, near_reward_threshold, branding").eq("id", id).single();
+    .select("id, slug, name, stamp_goal, near_reward_threshold, euro_per_stamp, branding").eq("id", id).single();
   if (error) throw new Error("Zaak niet gevonden");
-  return data as Merchant;
+  const { data: tiers, error: tiersError } = await admin.rpc("reward_tiers", { p_merchant_id: id });
+  if (tiersError) throw tiersError;
+  return { ...data, tiers } as Merchant;
 }
 
 export async function loadCustomer(admin: SupabaseClient, id: string): Promise<Customer & { merchant_id: string }> {
   const { data, error } = await admin.from("customers")
-    .select("id, merchant_id, first_name, stamp_balance, reward_credits").eq("id", id).single();
+    .select("id, merchant_id, first_name, stamp_balance, reward_credits, welcome_gift").eq("id", id).single();
   if (error) throw new Error("Klant niet gevonden");
-  return data as Customer & { merchant_id: string };
+  const { data: rewards, error: rewardsError } = await admin.from("customer_rewards").select("title")
+    .eq("customer_id", id).is("redeemed_at", null).order("earned_at");
+  if (rewardsError) throw rewardsError;
+  return { ...data, rewards: rewards.map((r) => r.title) } as Customer & { merchant_id: string };
 }

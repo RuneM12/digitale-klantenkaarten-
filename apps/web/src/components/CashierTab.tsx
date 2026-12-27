@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { useStaff } from "../lib/staff";
+import { loadGifts, loadRewards, type OpenReward } from "../lib/gift";
 import { closeRequestNotifications } from "../lib/push";
 import { RequestNotifications } from "./RequestNotifications";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
@@ -12,7 +13,8 @@ type QueueItem = {
   customer: { id: string; first_name: string; last_name: string | null; stamp_balance: number; reward_credits: number };
 };
 type FoundCustomer = QueueItem["customer"] & { email: string | null };
-type Flash = { kind: "success" | "error" | "info"; text: string } | null;
+// gift: klant met een welkomstcadeau dat na het goedkeuren nog gegeven moet worden
+type Flash = { kind: "success" | "error" | "info"; text: string; gift?: { id: string; first_name: string; title: string } } | null;
 
 const EXPIRY_MS = 10 * 60 * 1000;
 
@@ -32,16 +34,22 @@ function beep() {
   }
 }
 
-type AwardResult = { stamps_added: number; stamp_balance: number; rewards_earned: number };
+type AwardResult = { stamps_added: number; stamp_balance: number; rewards_earned: number; earned_titles: string[] };
+/** Ofwel een aantal stempels, ofwel het bedrag: dan rekent de database ze uit. */
+type Award = { count: number } | { amount: number };
+const awardParams = (a: Award) => ("amount" in a ? { p_amount: a.amount } : { p_count: a.count });
+type Redeem = (c: { id: string; first_name: string }, reward: OpenReward) => Promise<void>;
 
 function resultText(name: string, r: AwardResult) {
   const base = `${name}: +${r.stamps_added}, nu ${r.stamp_balance} stempels.`;
-  return r.rewards_earned > 0 ? `${base} 🎁 ${r.rewards_earned > 1 ? `${r.rewards_earned} beloningen` : "Beloning"} verdiend!` : base;
+  return r.rewards_earned > 0 ? `${base} 🎁 ${r.earned_titles.join(" en ")} verdiend!` : base;
 }
 
 export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
   const { rpc } = useStaff();
   const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [gifts, setGifts] = useState<Map<string, string>>(new Map());
+  const [rewards, setRewards] = useState<Map<string, OpenReward[]>>(new Map());
   const [flash, setFlash] = useState<Flash>(null);
   const [live, setLive] = useState(false);
   const known = useRef<Set<string> | null>(null);
@@ -60,6 +68,10 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
     if (known.current && items.some((i) => !known.current!.has(i.id))) beep();
     known.current = new Set(items.map((i) => i.id));
     setQueue(items);
+    const ids = items.map((i) => i.customer.id);
+    const [openGifts, openRewards] = await Promise.all([loadGifts(ids), loadRewards(ids)]);
+    setGifts(openGifts);
+    setRewards(openRewards);
     // Behandelde of verlopen aanvragen: hun melding op dit toestel weghalen
     if (!error) closeRequestNotifications(known.current);
   }, [merchant.id]);
@@ -82,10 +94,22 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
     };
   }, [merchant.id, loadQueue]);
 
-  async function approve(item: QueueItem, count: number) {
-    const { data, error } = await rpc<AwardResult>("approve_request", { p_request_id: item.id, p_count: count });
+  const giftOf = (c: { id: string; first_name: string }) => {
+    const title = gifts.get(c.id);
+    return title ? { id: c.id, first_name: c.first_name, title } : undefined;
+  };
+
+  async function giveGift(c: { id: string; first_name: string }) {
+    const { data, error } = await rpc<{ gift: string }>("give_welcome_gift", { p_customer_id: c.id });
+    setFlash(error || !data ? { kind: "error", text: error ?? "Er liep iets mis." }
+                            : { kind: "success", text: `${c.first_name}: ${data.gift} meegegeven.` });
+    loadQueue();
+  }
+
+  async function approve(item: QueueItem, award: Award) {
+    const { data, error } = await rpc<AwardResult>("approve_request", { p_request_id: item.id, ...awardParams(award) });
     if (error || !data) setFlash({ kind: "error", text: error ?? "Er liep iets mis." });
-    else setFlash({ kind: "success", text: resultText(item.customer.first_name, data) });
+    else setFlash({ kind: "success", text: resultText(item.customer.first_name, data), gift: giftOf(item.customer) });
     loadQueue();
   }
 
@@ -95,16 +119,23 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
     loadQueue();
   }
 
-  async function redeem(customer: { id: string; first_name: string }) {
-    const { data, error } = await rpc<{ reward_title: string }>("redeem_reward", { p_customer_id: customer.id });
+  const redeem: Redeem = async (customer, reward) => {
+    const { data, error } = await rpc<{ reward_title: string }>("redeem_reward", {
+      p_customer_id: customer.id, p_customer_reward_id: reward.id,
+    });
     setFlash(error || !data ? { kind: "error", text: error ?? "Er liep iets mis." }
-                   : { kind: "success", text: `${customer.first_name}: ${data.reward_title} meegegeven.` });
+                   : { kind: "success", text: `${customer.first_name}: ${data.reward_title} ingewisseld.` });
     loadQueue();
-  }
+  };
 
   return (
     <div className="stack-lg">
-      {flash && <p className={`notice ${flash.kind}`} role="status">{flash.text}</p>}
+      {flash && (
+        <div className={`notice ${flash.kind}`} role="status">
+          {flash.text}
+          {flash.gift && <GiftTag title={flash.gift.title} onGive={() => giveGift(flash.gift!)} />}
+        </div>
+      )}
 
       <section className="card">
         <div className="row-between">
@@ -117,38 +148,103 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
         ) : (
           <ul className="queue">
             {queue.map((item) => (
-              <QueueRow key={item.id} item={item} onApprove={approve} onReject={reject} onRedeem={redeem} />
+              <QueueRow key={item.id} item={item} euroPerStamp={merchant.euro_per_stamp} onApprove={approve} onReject={reject} onRedeem={redeem}
+                        rewards={rewards.get(item.customer.id)} gift={gifts.get(item.customer.id)} onGift={giveGift} />
             ))}
           </ul>
         )}
       </section>
 
-      <ManualLookup merchantId={merchant.id} onFlash={setFlash} onRedeem={redeem} />
+      <ManualLookup merchantId={merchant.id} euroPerStamp={merchant.euro_per_stamp} onFlash={setFlash} onRedeem={redeem} onGift={giveGift} />
     </div>
   );
 }
 
-function CountButtons({ onPick }: { onPick: (n: number) => void }) {
+function GiftTag({ title, onGive }: { title: string; onGive: () => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="gift-tag">
+      <span>🎁 Welkomstcadeau: <strong>{title}</strong></span>
+      <button className="small" disabled={busy} onClick={() => { setBusy(true); onGive(); }}>Meegegeven</button>
+    </div>
+  );
+}
+
+function RewardTags({ rewards = [], onRedeem }: { rewards?: OpenReward[]; onRedeem: (r: OpenReward) => void }) {
+  return rewards.map((r) => (
+    <div key={r.id} className="reward-tag">
+      🎁 Tegoed: <strong>{r.title}</strong>{" "}
+      <button className="link" onClick={() => onRedeem(r)}>Inwisselen</button>
+    </div>
+  ));
+}
+
+const MAX_STAMPS = 20; // zelfde grens als de database
+
+/** Bedrag intikken, de app rekent de stempels uit. Enkel volle schijven tellen. */
+function AmountForm({ euroPerStamp, onPick }: { euroPerStamp: number; onPick: (a: Award) => void }) {
+  const [amount, setAmount] = useState("");
+  const value = Number(amount.replace(",", "."));
+  const count = Math.floor(value / euroPerStamp) || 0;
+  const plural = count === 1 ? "stempel" : "stempels";
+  return (
+    <form className="amount-form" onSubmit={(e) => { e.preventDefault(); onPick({ amount: value }); setAmount(""); }}>
+      <label>
+        <span className="muted small">Bedrag van de aankoop (€ {euroPerStamp} = 1 stempel)</span>
+        <span className="amount-field">
+          €
+          <input inputMode="decimal" placeholder="0,00" value={amount}
+                 onChange={(e) => {
+                   // cijfers met hoogstens 2 na de komma; een punt mag ook
+                   if (/^\d{0,5}([.,]\d{0,2})?$/.test(e.target.value)) setAmount(e.target.value);
+                 }} />
+        </span>
+      </label>
+      <button type="submit" disabled={count < 1 || count > MAX_STAMPS}>
+        {count > 0 ? `Geef ${count} ${plural}` : "Geef stempels"}
+      </button>
+      {amount && count < 1 && <span className="muted small">Onder € {euroPerStamp}: nog geen stempel.</span>}
+      {count > MAX_STAMPS && <span className="muted small">Max. {MAX_STAMPS} stempels per keer.</span>}
+    </form>
+  );
+}
+
+function CountButtons({ euroPerStamp, onPick }: { euroPerStamp: number | null; onPick: (a: Award) => void }) {
   const [custom, setCustom] = useState("");
+  if (euroPerStamp) {
+    return (
+      <>
+        <AmountForm euroPerStamp={euroPerStamp} onPick={onPick} />
+        <details className="count-details">
+          <summary className="muted small">Zelf een aantal kiezen</summary>
+          <CountButtons euroPerStamp={null} onPick={onPick} />
+        </details>
+      </>
+    );
+  }
   return (
     <div className="count-buttons">
       {[1, 2, 3].map((n) => (
-        <button key={n} onClick={() => onPick(n)}>+{n}</button>
+        <button key={n} onClick={() => onPick({ count: n })}>+{n}</button>
       ))}
       <input aria-label="Ander aantal" inputMode="numeric" placeholder="aantal" value={custom}
              onChange={(e) => setCustom(e.target.value.replace(/\D/g, ""))} />
-      <button className="secondary" disabled={!custom} onClick={() => { onPick(Number(custom)); setCustom(""); }}>
+      <button className="secondary" disabled={!custom} onClick={() => { onPick({ count: Number(custom) }); setCustom(""); }}>
         Ok
       </button>
     </div>
   );
 }
 
-function QueueRow({ item, onApprove, onReject, onRedeem }: {
+function QueueRow({ item, euroPerStamp, rewards, gift, onApprove, onReject, onRedeem, onGift }: {
   item: QueueItem;
-  onApprove: (i: QueueItem, n: number) => void;
+  euroPerStamp: number | null;
+  onApprove: (i: QueueItem, a: Award) => void;
   onReject: (i: QueueItem) => void;
-  onRedeem: (c: QueueItem["customer"]) => void;
+  onRedeem: Redeem;
+  rewards?: OpenReward[];
+  gift?: string;
+  onGift: (c: QueueItem["customer"]) => void;
 }) {
   const c = item.customer;
   return (
@@ -162,16 +258,12 @@ function QueueRow({ item, onApprove, onReject, onRedeem }: {
           {c.stamp_balance} stempels · aangevraagd om{" "}
           {new Date(item.created_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })}
         </div>
-        {c.reward_credits > 0 && (
-          <div className="reward-tag">
-            🎁 {c.reward_credits} beloning{c.reward_credits > 1 ? "en" : ""} tegoed{" "}
-            <button className="link" onClick={() => onRedeem(c)}>Inwisselen</button>
-          </div>
-        )}
+        <RewardTags rewards={rewards} onRedeem={(r) => onRedeem(c, r)} />
+        {gift && <GiftTag title={gift} onGive={() => onGift(c)} />}
       </div>
       <div className="queue-actions">
-        <span className="muted small">Aantal broden goedkeuren:</span>
-        <CountButtons onPick={(n) => onApprove(item, n)} />
+        {!euroPerStamp && <span className="muted small">Aantal stempels goedkeuren:</span>}
+        <CountButtons euroPerStamp={euroPerStamp} onPick={(a) => onApprove(item, a)} />
         <button className="secondary small" onClick={() => onReject(item)}>Weigeren</button>
       </div>
     </li>
@@ -179,14 +271,18 @@ function QueueRow({ item, onApprove, onReject, onRedeem }: {
 }
 
 // Klant zonder gsm bij de hand: opzoeken op naam of e-mail en manueel stempels geven.
-function ManualLookup({ merchantId, onFlash, onRedeem }: {
+function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
   merchantId: string;
+  euroPerStamp: number | null;
   onFlash: (f: Flash) => void;
-  onRedeem: (c: { id: string; first_name: string }) => Promise<void>;
+  onRedeem: Redeem;
+  onGift: (c: { id: string; first_name: string }) => Promise<void>;
 }) {
   const { rpc } = useStaff();
   const [term, setTerm] = useState("");
   const [results, setResults] = useState<FoundCustomer[]>([]);
+  const [gifts, setGifts] = useState<Map<string, string>>(new Map());
+  const [rewards, setRewards] = useState<Map<string, OpenReward[]>>(new Map());
 
   const search = useCallback(async (q: string) => {
     const clean = q.trim().replace(/[%,()]/g, "");
@@ -198,7 +294,12 @@ function ManualLookup({ merchantId, onFlash, onRedeem }: {
       .or(`first_name.ilike.%${clean}%,last_name.ilike.%${clean}%,email.ilike.%${clean}%`)
       .order("first_name")
       .limit(8);
-    setResults((data ?? []) as FoundCustomer[]);
+    const found = (data ?? []) as FoundCustomer[];
+    setResults(found);
+    const ids = found.map((c) => c.id);
+    const [openGifts, openRewards] = await Promise.all([loadGifts(ids), loadRewards(ids)]);
+    setGifts(openGifts);
+    setRewards(openRewards);
   }, [merchantId]);
 
   useEffect(() => {
@@ -206,10 +307,11 @@ function ManualLookup({ merchantId, onFlash, onRedeem }: {
     return () => window.clearTimeout(t);
   }, [term, search]);
 
-  async function award(c: FoundCustomer, n: number) {
-    const { data, error } = await rpc<AwardResult>("award_stamps", { p_customer_id: c.id, p_count: n });
+  async function award(c: FoundCustomer, given: Award) {
+    const { data, error } = await rpc<AwardResult>("award_stamps", { p_customer_id: c.id, ...awardParams(given) });
     onFlash(error || !data ? { kind: "error", text: error ?? "Er liep iets mis." }
-                           : { kind: "success", text: resultText(c.first_name, data) });
+                           : { kind: "success", text: resultText(c.first_name, data),
+                               gift: gifts.has(c.id) ? { id: c.id, first_name: c.first_name, title: gifts.get(c.id)! } : undefined });
     search(term);
   }
 
@@ -225,14 +327,10 @@ function ManualLookup({ merchantId, onFlash, onRedeem }: {
               <div>
                 <strong>{c.first_name} {c.last_name ?? ""}</strong>
                 <div className="muted small">{c.email ?? "geen e-mail"} · {c.stamp_balance} stempels</div>
-                {c.reward_credits > 0 && (
-                  <div className="reward-tag">
-                    🎁 {c.reward_credits} tegoed{" "}
-                    <button className="link" onClick={() => onRedeem(c).then(() => search(term))}>Inwisselen</button>
-                  </div>
-                )}
+                <RewardTags rewards={rewards.get(c.id)} onRedeem={(r) => onRedeem(c, r).then(() => search(term))} />
+                {gifts.has(c.id) && <GiftTag title={gifts.get(c.id)!} onGive={() => onGift(c).then(() => search(term))} />}
               </div>
-              <div className="queue-actions"><CountButtons onPick={(n) => award(c, n)} /></div>
+              <div className="queue-actions"><CountButtons euroPerStamp={euroPerStamp} onPick={(a) => award(c, a)} /></div>
             </li>
           ))}
         </ul>

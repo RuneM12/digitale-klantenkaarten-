@@ -21,6 +21,6 @@ De welkomstmail bereikt enkel klanten met een e-mailadres. Lucky Meat wil elke n
 
 **Online zetten**
 
-1. Migratie `welkomstmelding` toepassen (na `welkomstmail`).
+1. Migratie `welkomstmelding` toepassen.
 2. `wallet-welcome` deployen zónder JWT-controle, daarna `apple-wallet` (ook zonder) en `customer-wallet`.
 3. Vinkje aanzetten in /admin. De kaartsoort bij Google krijgt de callback vanzelf bij de volgende klant die op de knop tikt.
