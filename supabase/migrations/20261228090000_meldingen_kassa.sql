@@ -85,7 +85,7 @@ begin
           limit 50
         ) e),
     'offer', (
-      select jsonb_build_object('id', b.id, 'title', b.title, 'body', b.body, 'show_until', b.show_until)
+      select jsonb_build_object('title', b.title, 'body', b.body, 'show_until', b.show_until)
         from public.merchant_messages b
        where b.merchant_id = p_merchant_id
          and b.show_until >= (now() at time zone 'Europe/Brussels')::date

@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { beep } from "../lib/beep";
 import { offerText, type Offer } from "../lib/offer";
 
 type FeedEvent = {
@@ -11,7 +10,7 @@ type FeedEvent = {
   last_name: string | null;
   title: string | null;
 };
-type Feed = { events: FeedEvent[]; offer: (Offer & { id: string }) | null };
+type Feed = { events: FeedEvent[]; offer: Offer | null };
 
 function EventText({ e }: { e: FeedEvent }) {
   const name = <strong>{e.first_name} {e.last_name ?? ""}</strong>;
@@ -21,22 +20,16 @@ function EventText({ e }: { e: FeedEvent }) {
 }
 
 // Bovenaan de kassa: nieuwe klanten, verdiende kortingen en cadeaus, en de aanbieding die nu loopt.
-// "Gezien" geldt per toestel. Wat ouder is dan 24 uur verdwijnt vanzelf.
+// Bewust zonder geluid. "Gezien" geldt per toestel. Wat ouder is dan 24 uur verdwijnt vanzelf.
 export function CashierFeed({ merchantId }: { merchantId: string }) {
   const seenKey = `kassa-gezien-${merchantId}`;
   const [feed, setFeed] = useState<Feed | null>(null);
   const [seen, setSeen] = useState(() => Date.parse(localStorage.getItem(seenKey) ?? "") || 0);
-  const known = useRef<Set<string> | null>(null);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc("cashier_feed", { p_merchant_id: merchantId });
     if (error || !data) return; // de vorige stand blijft staan
-    const next = data as Feed;
-    const ids = [...next.events.map((e) => e.id), ...(next.offer ? [next.offer.id] : [])];
-    // Geluid bij iets nieuws (niet bij het eerste laden)
-    if (known.current && ids.some((id) => !known.current!.has(id))) beep();
-    known.current = new Set(ids);
-    setFeed(next);
+    setFeed(data as Feed);
   }, [merchantId]);
 
   useEffect(() => {

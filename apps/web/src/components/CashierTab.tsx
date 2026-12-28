@@ -3,7 +3,6 @@ import { supabase } from "../lib/supabase";
 import { useStaff } from "../lib/staff";
 import { loadGifts, loadRewards, type OpenReward } from "../lib/gift";
 import { closeRequestNotifications } from "../lib/push";
-import { beep } from "../lib/beep";
 import { loadWalletStates, type WalletStates } from "../lib/walletState";
 import { CashierFeed } from "./CashierFeed";
 import { WalletPill } from "./WalletPill";
@@ -21,6 +20,22 @@ type FoundCustomer = QueueItem["customer"] & { email: string | null };
 type Flash = { kind: "success" | "error" | "info"; text: string; gift?: { id: string; first_name: string; title: string } } | null;
 
 const EXPIRY_MS = 10 * 60 * 1000;
+
+function beep() {
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.4);
+  } catch {
+    /* geen geluid mogelijk */
+  }
+}
 
 type AwardResult = { stamps_added: number; stamp_balance: number; rewards_earned: number; earned_titles: string[] };
 /** Ofwel een aantal stempels, ofwel het bedrag: dan rekent de database ze uit. */

@@ -8,7 +8,7 @@ De kassa zag enkel stempelaanvragen. Een nieuwe klant, een verdiende korting of 
 
 **Beslissing**
 
-- Bovenaan de kassa komt een kaart "Meldingen" met geluid: nieuwe aanmeldingen, verdiende beloningen (bv. korting) en welkomstcadeaus die nog openstaan. "Gezien" haalt ze weg op dat toestel; na 24 uur verdwijnen ze vanzelf.
+- Bovenaan de kassa komt een kaart "Meldingen", zonder geluid (Runes keuze; enkel een stempelaanvraag piept): nieuwe aanmeldingen, verdiende beloningen (bv. korting) en welkomstcadeaus die nog openstaan. "Gezien" haalt ze weg op dat toestel; na 24 uur verdwijnen ze vanzelf.
 - Een aanbieding gaat naar alle klanten tegelijk. Die staat daarom als vaste balk in de kassa zolang ze loopt, in plaats van één melding per klant.
 - In de wachtrij, bij "Klant opzoeken", in de klantenlijst en op de klantfiche staat of de kaart in Wallet zit.
 - **Apple:** de registratie van de iPhone telt ([0017](0017-kaart-al-in-wallet.md)). **Google:** `customer-wallet` bewaart het antwoord van Google telkens de klant zijn pagina opent.
