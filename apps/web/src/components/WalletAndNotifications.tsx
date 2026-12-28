@@ -218,7 +218,6 @@ export function WalletAndNotifications({ slug, color, gift }: {
           Uw welkomstcadeau bij uw {gift.firstPurchase ? "eerste" : "volgende"} aankoop,
           {" "}<strong>zodra uw klantenkaart in uw Wallet staat</strong>.
         </p>
-        <p className="muted small">Toon uw Wallet-kaart aan de kassa.</p>
       </section>
     )}
     </>
