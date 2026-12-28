@@ -171,9 +171,15 @@ export function CustomerPage() {
         {notice && <p className={`notice ${notice.kind}`} role="status">{notice.text}</p>}
 
         {card === undefined && <p className="center muted">Laden…</p>}
-        {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={setCard} />}
+        {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={(c) => { setCard(c); window.scrollTo(0, 0); }} />}
         {card && (
           <>
+            <WalletAndNotifications slug={slug} color={color} gift={merchant.welcome_gift || card.welcome_gift ? {
+              title: card.welcome_gift ?? merchant.welcome_gift!,
+              pending: Boolean(card.welcome_gift),
+              firstPurchase: card.recent_visits.length === 0,
+              borderColor: merchant.branding.highlight_color ?? color,
+            } : null} />
             {offer && <OfferCard offer={offer} color={color} />}
             <section className="card">
               <h2>Dag {card.first_name}</h2>
@@ -188,13 +194,6 @@ export function CustomerPage() {
                 </p>
               )}
             </section>
-
-            {card.welcome_gift && (
-              <section className="card reward" style={{ borderColor: merchant.branding.highlight_color ?? color }}>
-                <strong>🎁 {card.welcome_gift}</strong>
-                <p>Uw welkomstcadeau bij uw eerste aankoop. Vraag het aan de kassa.</p>
-              </section>
-            )}
 
             {card.open_rewards.length > 0 && (
               <section className="card reward" style={{ borderColor: merchant.branding.highlight_color ?? color }}>
@@ -223,8 +222,6 @@ export function CustomerPage() {
                 {busy ? "Bezig…" : "Stempel aanvragen"}
               </button>
             )}
-
-            <WalletAndNotifications slug={slug} color={color} />
 
             {card.recent_visits.length > 0 && (
               <section className="card">
@@ -368,7 +365,7 @@ function RegisterForm({ slug, merchant, color, onDone }: {
     setError(null);
     const birthday = parseBirthday(birthdayParts);
     if (!birthday) {
-      return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03 1988.");
+      return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03.");
     }
     setBusy(true);
     const { data, error } = await sb.rpc("customer_register", {
@@ -385,21 +382,8 @@ function RegisterForm({ slug, merchant, color, onDone }: {
 
   return (
     <section className="card">
-      <h2>Uw digitale klantenkaart</h2>
-      <p className="muted">
-        Spaar stempels bij {merchant.name}{merchant.euro_per_stamp ? `, 1 per €\u00a0${merchant.euro_per_stamp}` : ""}
-        {merchant.reward_title && merchant.rewards.length < 2 ? ` voor ${merchant.reward_title.toLowerCase()}` : ""}. U hoeft niets te installeren.
-      </p>
-      {(merchant.welcome_gift || merchant.rewards.length > 1) && (
-        <ul className="reward-steps">
-          {merchant.welcome_gift && (
-            <li><strong>Welkom</strong><span>{merchant.welcome_gift} bij uw eerste aankoop, zodra uw kaart in Wallet staat</span></li>
-          )}
-          {merchant.rewards.length > 1 && merchant.rewards.map((r) => (
-            <li key={r.threshold}><strong>{r.threshold} stempels</strong><span>{r.title}</span></li>
-          ))}
-        </ul>
-      )}
+      <h2>Maak uw klantenkaart aan</h2>
+      <p className="muted">Vul uw gegevens in. U hoeft niets te installeren.</p>
       <form className="stack" onSubmit={onSubmit}>
         <label>
           Voornaam

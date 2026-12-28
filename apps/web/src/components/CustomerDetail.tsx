@@ -3,6 +3,7 @@ import { supabase, errorText } from "../lib/supabase";
 import { useStaff } from "../lib/staff";
 import { loadGifts, loadRewards, type OpenReward } from "../lib/gift";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
+import { loadWalletStates, walletText, type WalletStates } from "../lib/walletState";
 import { StampGrid } from "./StampGrid";
 import { BirthdayInput, formatBirthday, parseBirthday, splitBirthday, type BirthdayParts } from "./BirthdayInput";
 import { LogList, type LogEntry } from "./LogTab";
@@ -35,6 +36,7 @@ export function CustomerDetail({ merchant, customerId, onClose }: {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [gift, setGift] = useState<string | undefined>();
   const [rewards, setRewards] = useState<OpenReward[]>([]);
+  const [wallets, setWallets] = useState<WalletStates | null>(null);
   const [history, setHistory] = useState<LogEntry[]>([]);
   const [flash, setFlash] = useState<Flash>(null);
   const [editing, setEditing] = useState(false);
@@ -49,6 +51,7 @@ export function CustomerDetail({ merchant, customerId, onClose }: {
     setCustomer(data as Customer | null);
     setGift((await loadGifts([customerId])).get(customerId));
     setRewards((await loadRewards([customerId])).get(customerId) ?? []);
+    setWallets(await loadWalletStates(merchant.id));
     const log = await rpc<LogEntry[]>("activity_log", { p_merchant_id: merchant.id, p_limit: 50, p_customer_id: customerId });
     setHistory(log.data ?? []);
   }, [customerId, merchant.id, rpc]);
@@ -110,6 +113,7 @@ export function CustomerDetail({ merchant, customerId, onClose }: {
               <dt>Laatste bezoek</dt>
               <dd>{customer.last_visit_at ? new Date(customer.last_visit_at).toLocaleDateString("nl-BE") : "–"}</dd>
               <dt>Kaart op gsm</dt><dd>{customer.auth_user_id ? "ja" : "nee (enkel aan de kassa)"}</dd>
+              {wallets && (<><dt>Kaart in Wallet</dt><dd>{walletText(wallets[customer.id])}</dd></>)}
               {customer.tags.length > 0 && (<><dt>Labels</dt><dd>{customer.tags.join(", ")}</dd></>)}
               {customer.notes && (<><dt>Notitie</dt><dd className="pre">{customer.notes}</dd></>)}
             </dl>
@@ -208,9 +212,9 @@ function EditForm({ customer, onSaved, onCancel }: { customer: Customer; onSaved
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const hasBirthday = birthday.day || birthday.month || birthday.year;
+    const hasBirthday = birthday.day || birthday.month;
     const iso = hasBirthday ? parseBirthday(birthday) : null;
-    if (hasBirthday && !iso) return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03 1988.");
+    if (hasBirthday && !iso) return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03.");
     setBusy(true);
     setError(null);
     const { error } = await supabase.from("customers").update({

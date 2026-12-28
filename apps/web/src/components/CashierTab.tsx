@@ -3,6 +3,9 @@ import { supabase } from "../lib/supabase";
 import { useStaff } from "../lib/staff";
 import { loadGifts, loadRewards, type OpenReward } from "../lib/gift";
 import { closeRequestNotifications } from "../lib/push";
+import { loadWalletStates, type WalletStates } from "../lib/walletState";
+import { CashierFeed } from "./CashierFeed";
+import { WalletPill } from "./WalletPill";
 import { RequestNotifications } from "./RequestNotifications";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
 
@@ -50,6 +53,7 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [gifts, setGifts] = useState<Map<string, string>>(new Map());
   const [rewards, setRewards] = useState<Map<string, OpenReward[]>>(new Map());
+  const [wallets, setWallets] = useState<WalletStates | null>(null);
   const [flash, setFlash] = useState<Flash>(null);
   const [live, setLive] = useState(false);
   const known = useRef<Set<string> | null>(null);
@@ -69,9 +73,12 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
     known.current = new Set(items.map((i) => i.id));
     setQueue(items);
     const ids = items.map((i) => i.customer.id);
-    const [openGifts, openRewards] = await Promise.all([loadGifts(ids), loadRewards(ids)]);
+    const [openGifts, openRewards, walletStates] = await Promise.all([
+      loadGifts(ids), loadRewards(ids), ids.length ? loadWalletStates(merchant.id) : null,
+    ]);
     setGifts(openGifts);
     setRewards(openRewards);
+    setWallets(walletStates);
     // Behandelde of verlopen aanvragen: hun melding op dit toestel weghalen
     if (!error) closeRequestNotifications(known.current);
   }, [merchant.id]);
@@ -137,6 +144,8 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
         </div>
       )}
 
+      <CashierFeed merchantId={merchant.id} />
+
       <section className="card">
         <div className="row-between">
           <h2>Wachtrij</h2>
@@ -149,7 +158,7 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
           <ul className="queue">
             {queue.map((item) => (
               <QueueRow key={item.id} item={item} euroPerStamp={merchant.euro_per_stamp} onApprove={approve} onReject={reject} onRedeem={redeem}
-                        rewards={rewards.get(item.customer.id)} gift={gifts.get(item.customer.id)} onGift={giveGift} />
+                        rewards={rewards.get(item.customer.id)} gift={gifts.get(item.customer.id)} onGift={giveGift} wallets={wallets} />
             ))}
           </ul>
         )}
@@ -236,7 +245,7 @@ function CountButtons({ euroPerStamp, onPick }: { euroPerStamp: number | null; o
   );
 }
 
-function QueueRow({ item, euroPerStamp, rewards, gift, onApprove, onReject, onRedeem, onGift }: {
+function QueueRow({ item, euroPerStamp, rewards, gift, wallets, onApprove, onReject, onRedeem, onGift }: {
   item: QueueItem;
   euroPerStamp: number | null;
   onApprove: (i: QueueItem, a: Award) => void;
@@ -244,6 +253,7 @@ function QueueRow({ item, euroPerStamp, rewards, gift, onApprove, onReject, onRe
   onRedeem: Redeem;
   rewards?: OpenReward[];
   gift?: string;
+  wallets: WalletStates | null;
   onGift: (c: QueueItem["customer"]) => void;
 }) {
   const c = item.customer;
@@ -253,7 +263,7 @@ function QueueRow({ item, euroPerStamp, rewards, gift, onApprove, onReject, onRe
         <div className="queue-number" aria-label={`Nummer ${item.number}`}>{item.number}</div>
       )}
       <div className="queue-who">
-        <strong>{c.first_name} {c.last_name ?? ""}</strong>
+        <strong>{c.first_name} {c.last_name ?? ""}</strong> <WalletPill states={wallets} customerId={c.id} />
         <div className="muted small">
           {c.stamp_balance} stempels · aangevraagd om{" "}
           {new Date(item.created_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })}
@@ -283,6 +293,7 @@ function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
   const [results, setResults] = useState<FoundCustomer[]>([]);
   const [gifts, setGifts] = useState<Map<string, string>>(new Map());
   const [rewards, setRewards] = useState<Map<string, OpenReward[]>>(new Map());
+  const [wallets, setWallets] = useState<WalletStates | null>(null);
 
   const search = useCallback(async (q: string) => {
     const clean = q.trim().replace(/[%,()]/g, "");
@@ -297,9 +308,12 @@ function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
     const found = (data ?? []) as FoundCustomer[];
     setResults(found);
     const ids = found.map((c) => c.id);
-    const [openGifts, openRewards] = await Promise.all([loadGifts(ids), loadRewards(ids)]);
+    const [openGifts, openRewards, walletStates] = await Promise.all([
+      loadGifts(ids), loadRewards(ids), ids.length ? loadWalletStates(merchantId) : null,
+    ]);
     setGifts(openGifts);
     setRewards(openRewards);
+    setWallets(walletStates);
   }, [merchantId]);
 
   useEffect(() => {
@@ -325,7 +339,7 @@ function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
           {results.map((c) => (
             <li key={c.id} className="queue-item">
               <div>
-                <strong>{c.first_name} {c.last_name ?? ""}</strong>
+                <strong>{c.first_name} {c.last_name ?? ""}</strong> <WalletPill states={wallets} customerId={c.id} />
                 <div className="muted small">{c.email ?? "geen e-mail"} · {c.stamp_balance} stempels</div>
                 <RewardTags rewards={rewards.get(c.id)} onRedeem={(r) => onRedeem(c, r).then(() => search(term))} />
                 {gifts.has(c.id) && <GiftTag title={gifts.get(c.id)!} onGive={() => onGift(c).then(() => search(term))} />}
