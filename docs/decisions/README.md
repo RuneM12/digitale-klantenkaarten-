@@ -22,3 +22,4 @@ Elke beslissing krijgt een kort bestand: wat we kozen, waarom, en wat het altern
 | [0018](0018-bijna-beloning-na-24u.md) | "Bijna aan uw beloning" pas 24 uur na de laatste stempel | voorgesteld |
 | [0019](0019-aanmelden-in-twee-stappen.md) | Aanmelden in twee stappen: eerst gegevens, dan Wallet met cadeau | voorgesteld |
 | [0020](0020-meldingen-kassa.md) | Meldingen in de kassa en Wallet-stand per klant | voorgesteld |
+| [0021](0021-haperende-verbinding.md) | Klantenpagina probeert zelf opnieuw bij een haperende verbinding | voorgesteld |
