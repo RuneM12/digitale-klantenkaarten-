@@ -28,7 +28,7 @@ export function WalletAndNotifications({ slug, color, gift }: {
   slug: string;
   color: string;
   /** Welkomstcadeau van de zaak. pending: staat al klaar voor deze klant. */
-  gift?: { title: string; pending: boolean; firstPurchase: boolean; borderColor: string } | null;
+  gift?: { title: string; pending: boolean; borderColor: string } | null;
 }) {
   const [walletBusy, setWalletBusy] = useState(false);
   const [push, setPush] = useState<PushState>("unknown");
@@ -215,8 +215,9 @@ export function WalletAndNotifications({ slug, color, gift }: {
       <section className="card reward" style={{ borderColor: gift.borderColor }}>
         <strong>🎁 {gift.title}</strong>
         <p>
-          Uw welkomstcadeau bij uw {gift.firstPurchase ? "eerste" : "volgende"} aankoop,
-          {" "}<strong>zodra uw klantenkaart in uw Wallet staat</strong>.
+          Bedankt voor het aanmaken van uw klantenkaart! Daarvoor trakteren wij u bij uw volgende
+          bezoek op {/^gratis /i.test(gift.title) ? `een ${gift.title[0].toLowerCase()}${gift.title.slice(1)}` : "dit cadeau"}.
+          {" "}<strong>Vergeet uw kaart niet toe te voegen aan uw Wallet.</strong>
         </p>
       </section>
     )}
