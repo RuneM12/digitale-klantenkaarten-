@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { useStaff } from "../lib/staff";
 import { loadGifts, loadRewards, type OpenReward } from "../lib/gift";
 import { closeRequestNotifications } from "../lib/push";
 import { loadWalletStates, type WalletStates } from "../lib/walletState";
 import { CashierFeed } from "./CashierFeed";
+import { cardNumber, showNumber } from "../lib/cardNumber";
 import { WalletPill } from "./WalletPill";
 import { RequestNotifications } from "./RequestNotifications";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
+
+// Pas laden bij de eerste scan: de kassa heeft dit meestal niet nodig.
+const CodeScanner = lazy(() => import("./CodeScanner"));
+const canScan = Boolean(navigator.mediaDevices?.getUserMedia);
 
 type QueueItem = {
   id: string;
@@ -15,7 +20,7 @@ type QueueItem = {
   number: number | null;
   customer: { id: string; first_name: string; last_name: string | null; stamp_balance: number; reward_credits: number };
 };
-type FoundCustomer = QueueItem["customer"] & { email: string | null };
+type FoundCustomer = QueueItem["customer"] & { email: string | null; card_number: string };
 // gift: klant met een welkomstcadeau dat na het goedkeuren nog gegeven moet worden
 type Flash = { kind: "success" | "error" | "info"; text: string; gift?: { id: string; first_name: string; title: string } } | null;
 
@@ -280,7 +285,8 @@ function QueueRow({ item, euroPerStamp, rewards, gift, wallets, onApprove, onRej
   );
 }
 
-// Klant zonder gsm bij de hand: opzoeken op naam of e-mail en manueel stempels geven.
+// Klant met zijn Wallet-kaart (nummer of code) of zonder gsm (naam of e-mail): opzoeken en meteen stempels geven.
+// De gsm van de klant heeft hiervoor geen internet nodig.
 function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
   merchantId: string;
   euroPerStamp: number | null;
@@ -295,16 +301,26 @@ function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
   const [rewards, setRewards] = useState<Map<string, OpenReward[]>>(new Map());
   const [wallets, setWallets] = useState<WalletStates | null>(null);
 
+  const input = useRef<HTMLInputElement>(null);
+  const [scanning, setScanning] = useState(false);
+  const [searched, setSearched] = useState(""); // laatste klantnummer waarvoor het antwoord binnen is
+  const latest = useRef("");
+  const number = cardNumber(term);
+
   const search = useCallback(async (q: string) => {
+    latest.current = q;
+    const nr = cardNumber(q);
     const clean = q.trim().replace(/[%,()]/g, "");
     if (clean.length < 2) return setResults([]);
-    const { data } = await supabase
+    const query = supabase
       .from("customers")
-      .select("id, first_name, last_name, email, stamp_balance, reward_credits")
-      .eq("merchant_id", merchantId)
-      .or(`first_name.ilike.%${clean}%,last_name.ilike.%${clean}%,email.ilike.%${clean}%`)
-      .order("first_name")
-      .limit(8);
+      .select("id, first_name, last_name, email, card_number, stamp_balance, reward_credits")
+      .eq("merchant_id", merchantId);
+    const { data, error } = await (nr
+      ? query.eq("card_number", nr)
+      : query.or(`first_name.ilike.%${clean}%,last_name.ilike.%${clean}%,email.ilike.%${clean}%`).order("first_name").limit(8));
+    if (latest.current !== q) return; // intussen iets anders getikt of gescand
+    if (nr && !error) setSearched(nr);
     const found = (data ?? []) as FoundCustomer[];
     setResults(found);
     const ids = found.map((c) => c.id);
@@ -327,20 +343,41 @@ function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
                            : { kind: "success", text: resultText(c.first_name, data),
                                gift: gifts.has(c.id) ? { id: c.id, first_name: c.first_name, title: gifts.get(c.id)! } : undefined });
     search(term);
+    if (number) { input.current?.focus(); input.current?.select(); } // klaar voor de volgende kaart
   }
 
   return (
     <section className="card">
       <h2>Klant opzoeken</h2>
-      <p className="muted small">Voor een klant die zijn gsm niet bij heeft.</p>
-      <input type="search" placeholder="Naam of e-mailadres" value={term} onChange={(e) => setTerm(e.target.value)} />
+      <p className="muted small">
+        Tik het nummer van de Wallet-kaart in of scan de code. De klant heeft daar geen internet voor nodig.
+        Geen gsm bij? Zoek op naam of e-mailadres.
+      </p>
+      {/* Een handscanner tikt het nummer in en drukt op Enter: daarna alles selecteren voor de volgende klant. */}
+      <form className="lookup-form" onSubmit={(e) => { e.preventDefault(); input.current?.select(); }}>
+        <input ref={input} type="search" aria-label="Klantnummer, naam of e-mailadres" placeholder="Klantnummer, naam of e-mailadres"
+               autoComplete="off" value={term} onChange={(e) => setTerm(e.target.value)} />
+        {canScan && (
+          <button type="button" className="secondary" onClick={() => setScanning((on) => !on)}>
+            {scanning ? "Stop camera" : "Scan code"}
+          </button>
+        )}
+      </form>
+      {scanning && (
+        <Suspense fallback={<p className="muted small">Camera starten…</p>}>
+          <CodeScanner onNumber={(n) => { setScanning(false); setTerm(n); }} />
+        </Suspense>
+      )}
+      {number && searched === number && results.length === 0 && (
+        <p className="error" role="status">Geen klant met nummer {showNumber(number)}.</p>
+      )}
       {results.length > 0 && (
         <ul className="queue">
           {results.map((c) => (
             <li key={c.id} className="queue-item">
               <div>
                 <strong>{c.first_name} {c.last_name ?? ""}</strong> <WalletPill states={wallets} customerId={c.id} />
-                <div className="muted small">{c.email ?? "geen e-mail"} · {c.stamp_balance} stempels</div>
+                <div className="muted small">Nr. {showNumber(c.card_number)} · {c.email ?? "geen e-mail"} · {c.stamp_balance} stempels</div>
                 <RewardTags rewards={rewards.get(c.id)} onRedeem={(r) => onRedeem(c, r).then(() => search(term))} />
                 {gifts.has(c.id) && <GiftTag title={gifts.get(c.id)!} onGive={() => onGift(c).then(() => search(term))} />}
               </div>

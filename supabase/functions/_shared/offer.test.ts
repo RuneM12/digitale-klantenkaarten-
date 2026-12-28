@@ -1,5 +1,5 @@
 // deno test supabase/functions/_shared/offer.test.ts
-import { endOfDay, offerText, shortDate, showUntil } from "./offer.ts";
+import { bodyOf, endOfDay, noticeText, offerText, shortDate, showUntil } from "./offer.ts";
 import { type AppleConfig, type ApplePass, passJson } from "./apple-wallet.ts";
 
 function check(ok: boolean, what: string) {
@@ -43,4 +43,19 @@ Deno.test("Apple-kaart: de aanbieding blijft leesbaar na een persoonlijk bericht
 Deno.test("Apple-kaart: een verlopen aanbieding staat er niet meer op", () => {
   const c = card({ last_message: "Kerstbrood: nu", offer_title: "Kerstbrood", offer_text: "Kerstbrood: nu", offer_until: "2020-01-01" });
   check(c.auxiliaryFields[0].value === "Gratis brood", "beloning ontbreekt");
+});
+
+Deno.test("melding met einddatum, en het bericht er weer uit", () => {
+  const text = noticeText("20 % korting", "Kom vandaag nog langs.", "2026-12-28");
+  check(text === "T/m 28 december: 20 % korting: Kom vandaag nog langs.", text);
+  check(bodyOf(text, "20 % korting") === "Kom vandaag nog langs.", "bericht");
+  check(bodyOf(`${text} (28 dec)`, "20 % korting") === "Kom vandaag nog langs.", "herhaald bericht");
+  check(bodyOf("Kerstbrood is er! Vanaf vrijdag.", "Kerstbrood is er!") === "Vanaf vrijdag.", "oude tekst");
+});
+
+Deno.test("Apple-kaart: staat de aanbieding op de afbeelding, dan blijft de beloning leesbaar", () => {
+  const c = passJson(cfg, merchant, customer, { customer_id: "c", auth_token: "t", last_message: "x", synced_at: null,
+    offer_title: "Kerstbrood", offer_text: "Kerstbrood: nu", offer_until: showUntil(1) }, true).storeCard;
+  check(c.auxiliaryFields[0].value === "Gratis brood", "beloning verdwenen");
+  check(c.backFields[0].value === "Kerstbrood: nu", "tekst niet op de achterkant");
 });

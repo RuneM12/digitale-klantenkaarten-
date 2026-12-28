@@ -34,7 +34,12 @@ export type Customer = {
   /** Verdiende beloningen die nog openstaan, oudste eerst. */
   rewards?: string[];
   welcome_gift?: string | null;
+  /** Klantnummer (6 cijfers): de kassa tikt het in of scant de code. */
+  card_number?: string | null;
 };
+
+/** 482913 wordt "482 913": makkelijker te lezen en voor te lezen. */
+export const showNumber = (n: string) => n.replace(/(\d{3})(?=\d)/g, "$1 ");
 
 function serviceAccount(): ServiceAccount {
   const raw = Deno.env.get("GOOGLE_WALLET_SA_JSON");
@@ -122,6 +127,7 @@ export function cardState(m: Merchant, c: Customer) {
   const toGo = next.threshold - c.stamp_balance;
   const ready = readyText(c);
   return {
+    ...(c.card_number ? { barcode: { type: "QR_CODE", value: c.card_number, alternateText: `Klantnummer ${showNumber(c.card_number)}` } } : {}),
     loyaltyPoints: {
       label: "Stempels",
       balance: { string: `${c.stamp_balance} / ${m.stamp_goal}` },
