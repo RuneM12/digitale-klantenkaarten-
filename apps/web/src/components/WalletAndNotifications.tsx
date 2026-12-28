@@ -16,6 +16,17 @@ async function cardInWallet(slug: string): Promise<boolean> {
   return google?.saved === true;
 }
 
+/** Waarom de kaart in Wallet zetten, in het kort. Ook boven het aanmeldformulier. */
+export function WalletBenefits() {
+  return (
+    <ul className="wallet-benefits">
+      <li><strong>Altijd bij de hand</strong>, zonder app of plastic kaartje</li>
+      <li><strong>Uw stempels</strong> altijd up-to-date op uw telefoon</li>
+      <li><strong>Een seintje</strong> bij een beloning of aanbieding</li>
+    </ul>
+  );
+}
+
 type PushState = "unknown" | "off" | "on" | "blocked" | "busy";
 
 export function WalletAndNotifications({ slug, color }: { slug: string; color: string }) {
@@ -117,6 +128,7 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
     setPush("off");
   }
 
+  const walletPossible = !isIOS || appleReady;
   if (inWallet === null) return null;
   // Webmeldingen die al aan staan, moet de klant altijd kunnen uitzetten.
   if (inWallet) {
@@ -132,11 +144,17 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
 
   return (
     <section className="card wallet-card">
-      <h2>Blijf op de hoogte</h2>
-      <p className="muted small">
-        Zet uw kaart in uw Wallet of zet meldingen aan. Zo ziet u uw stempels altijd en krijgt u een seintje
-        bij een beloning of een aanbieding. U kan dit op elk moment weer uitzetten.
-      </p>
+      {walletPossible ? (
+        <>
+          <h2>Zet uw klantenkaart in uw Wallet</h2>
+          <WalletBenefits />
+        </>
+      ) : (
+        <>
+          <h2>Blijf op de hoogte</h2>
+          <p className="muted small">Zet meldingen aan en krijg een seintje bij een beloning of een aanbieding.</p>
+        </>
+      )}
 
       {error && <p className="notice error" role="alert">{error}</p>}
 
@@ -164,7 +182,7 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
         ) : (
           <button className="secondary push-button" style={{ borderColor: color, color }} onClick={enablePush}
                   disabled={push === "busy" || push === "unknown"}>
-            {push === "busy" ? "Bezig…" : "🔔 Meldingen aanzetten"}
+            {push === "busy" ? "Bezig…" : walletPossible ? "🔔 Liever enkel meldingen" : "🔔 Meldingen aanzetten"}
           </button>
         )
       ) : isIOS && !isStandalone && !appleReady ? (
@@ -177,6 +195,7 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
           </ol>
         </div>
       ) : null}
+      <p className="muted small">U kan dit op elk moment weer uitzetten.</p>
     </section>
   );
 }

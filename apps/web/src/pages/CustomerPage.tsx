@@ -8,7 +8,7 @@ import { CustomerLanding } from "../components/CustomerLanding";
 import { visibleButtons, type ButtonKey, type CustomerPageSettings, type PageBranding } from "../lib/customerPage";
 import { OfferCard } from "../components/OfferCard";
 import type { Offer } from "../lib/offer";
-import { WalletAndNotifications } from "../components/WalletAndNotifications";
+import { WalletAndNotifications, WalletBenefits } from "../components/WalletAndNotifications";
 
 type Merchant = {
   id: string;
@@ -50,7 +50,7 @@ export function CustomerPage() {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
-  const [isNew, setIsNew] = useState(false); // net aangemeld: de Wallet-knop staat dan bovenaan
+  const [isNew, setIsNew] = useState(false); // net aangemeld: eerst de Wallet-knop, dan het cadeau
   const [params, setParams] = useSearchParams();
 
   const openScreen = useCallback((key: ButtonKey | null) => {
@@ -167,14 +167,23 @@ export function CustomerPage() {
     return <Shell merchant={merchant} onBack={back}><FeedbackForm slug={slug} color={color} /></Shell>;
   }
 
+  const gift = card?.welcome_gift && (
+    <section className="card reward" style={{ borderColor: merchant.branding.highlight_color ?? color }}>
+      <strong>🎁 {card.welcome_gift}</strong>
+      <p>Uw welkomstcadeau bij uw eerste aankoop. Vraag het aan de kassa.</p>
+    </section>
+  );
+
   return (
     <Shell merchant={merchant} onBack={back}>
         {notice && <p className={`notice ${notice.kind}`} role="status">{notice.text}</p>}
 
         {card === undefined && <p className="center muted">Laden…</p>}
-        {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={(c) => { setIsNew(true); setCard(c); }} />}
+        {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={(c) => { setIsNew(true); setCard(c); window.scrollTo(0, 0); }} />}
         {card && (
           <>
+            {isNew && <WalletAndNotifications slug={slug} color={color} />}
+            {isNew && gift}
             {offer && <OfferCard offer={offer} color={color} />}
             <section className="card">
               <h2>Dag {card.first_name}</h2>
@@ -190,12 +199,7 @@ export function CustomerPage() {
               )}
             </section>
 
-            {card.welcome_gift && (
-              <section className="card reward" style={{ borderColor: merchant.branding.highlight_color ?? color }}>
-                <strong>🎁 {card.welcome_gift}</strong>
-                <p>Uw welkomstcadeau bij uw eerste aankoop. Vraag het aan de kassa.</p>
-              </section>
-            )}
+            {!isNew && gift}
 
             {card.open_rewards.length > 0 && (
               <section className="card reward" style={{ borderColor: merchant.branding.highlight_color ?? color }}>
@@ -203,8 +207,6 @@ export function CustomerPage() {
                 <p>Staat klaar. Vraag het aan de kassa wanneer u wil.</p>
               </section>
             )}
-
-            {isNew && <WalletAndNotifications slug={slug} color={color} />}
 
             {card.pending_request_id ? (
               <section className="card center-text">
@@ -388,21 +390,27 @@ function RegisterForm({ slug, merchant, color, onDone }: {
 
   return (
     <section className="card">
-      <h2>Uw digitale klantenkaart</h2>
+      <h2>Zet uw klantenkaart in de Wallet op uw telefoon</h2>
+      <WalletBenefits />
+      {merchant.welcome_gift && (
+        <div className="welcome-gift" style={{ borderColor: merchant.branding.highlight_color ?? color }}>
+          <strong>🎁 {merchant.welcome_gift}</strong>
+          <span>bij uw eerste aankoop na aanmelding van klantenkaart</span>
+        </div>
+      )}
       <p className="muted">
         Spaar stempels bij {merchant.name}{merchant.euro_per_stamp ? `, 1 per €\u00a0${merchant.euro_per_stamp}` : ""}
-        {merchant.reward_title && merchant.rewards.length < 2 ? ` voor ${merchant.reward_title.toLowerCase()}` : ""}. U hoeft niets te installeren.
+        {merchant.reward_title && merchant.rewards.length < 2 ? ` voor ${merchant.reward_title.toLowerCase()}` : ""}.
       </p>
-      {(merchant.welcome_gift || merchant.rewards.length > 1) && (
+      {merchant.rewards.length > 1 && (
         <ul className="reward-steps">
-          {merchant.welcome_gift && (
-            <li><strong>Welkom</strong><span>{merchant.welcome_gift} bij uw eerste aankoop na aanmelding van klantenkaart</span></li>
-          )}
-          {merchant.rewards.length > 1 && merchant.rewards.map((r) => (
+          {merchant.rewards.map((r) => (
             <li key={r.threshold}><strong>{r.threshold} stempels</strong><span>{r.title}</span></li>
           ))}
         </ul>
       )}
+      <h2>Maak eerst uw kaart aan</h2>
+      <p className="muted">Daarna zet u ze met één tik in uw Wallet.</p>
       <form className="stack" onSubmit={onSubmit}>
         <label>
           Voornaam

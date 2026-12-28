@@ -279,6 +279,12 @@ button.danger { background: #b91c1c; }
 .sent-message { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.55rem 0.25rem; }
 
 .wallet-card > * { margin: 0; }
+.wallet-benefits { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.5rem; }
+.wallet-benefits li { padding-left: 1.6rem; position: relative; }
+.wallet-benefits li::before { content: "✓"; position: absolute; left: 0; font-weight: 700; color: #15803d; }
+.wallet-card > .wallet-benefits { margin: 0; }
+.welcome-gift { display: grid; gap: 0.25rem; margin: 0 0 1rem; padding: 0.9rem 1rem; border: 2px solid; border-radius: 12px; text-align: center; }
+.welcome-gift strong { font-size: 1.1rem; }
 .sent-title { margin: 1.25rem 0 0.25rem; }
 
 /* Huisstijl */
