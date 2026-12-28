@@ -69,7 +69,7 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 
 **Quote van de dag** (optie per zaak, standaard uit): vink ze aan in het Huisstijl-scherm. Elke ochtend tussen 5 en 7 uur krijgt elke Wallet-kaart van die zaak een nieuwe zin, zonder melding voor de klant (pg_cron-taak `dagelijkse-quote` → serverfunctie `daily-quote`). Op de Google-kaart staat ze bij de kaartgegevens, op de Apple-kaart op de achterkant. De zinnen staan in `supabase/functions/_shared/quotes.ts` en zijn zelf geschreven.
 
-**Twee ingangen**: zaakvoerders melden zich aan op `/login`, de platformbeheerder op `/beheer` (donker scherm, daarna 2FA-code en het beheer op `/admin`).
+**Twee ingangen**: zaakvoerders melden zich aan op `/login`, de platformbeheerder op `/beheer` (donker scherm, daarna 2FA-code en het beheer op `/admin`). Wie `/admin` opent zonder aangemeld te zijn, krijgt altijd het scherm voor handelaars; de beheerder klikt daar op "Aanmelden beheerder".
 
 **Beheeroverzicht**: /admin heeft vier tabbladen (Recent gebruik, Uw zaken, Apple en Google Wallet, Nieuwe zaak) en toont per zaak het gebruik (klanten, nieuwe klanten, bezoeken, stempels en beloningen van de laatste 30 dagen, Wallet-kaarten, laatste activiteit) en of de eigenaar al ingelogd is. Per zaak: **Openen** (de beheerder werkt in kassa, klanten en overzicht van die zaak via `/app?zaak=<link>`), **Huisstijl**, **Inloglink** (eenmalige link, 1 uur geldig, edge function `admin-login-link`, die de beheerder zelf doorstuurt) en **Klantenlink**. Alles enkel voor de platformbeheerder met tweestapsverificatie (RPC `admin_overview`).
 
