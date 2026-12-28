@@ -48,7 +48,7 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 
 - Google Wallet: de klant tikt op "Toevoegen aan Google Wallet" en krijgt de klantenkaart van de zaak in zijn Wallet. Na elke stempel past de kaart zich vanzelf aan (database-trigger `customers_wallet_sync` → serverfunctie `wallet-sync`).
 - Webmeldingen: "Meldingen aanzetten" op de klantenpagina. Op een iPhone eerst "Zet op beginscherm" (iOS 16.4 of nieuwer). Het sleutelpaar maakt de serverfunctie zelf aan; het staat in de tabel `push_vapid` en komt nooit in de code.
-- Automatische meldingen: "bijna aan uw beloning" (zodra de klant de drempel haalt) en "gefeliciteerd" (bij een volle kaart). Elke melding vertrekt maar één keer.
+- Automatische meldingen: "gefeliciteerd" (meteen bij een nieuwe beloning) en "bijna aan uw beloning" (24 uur na de laatste stempel, pg_cron-taak `bijna-beloning`). Elke melding vertrekt maar één keer.
 - Bericht naar alle klanten vanuit het Overzicht (eigenaar of beheerder), max. 1 per dag. Gaat via de Wallet-kaart en via webmeldingen. De tekst staat in de melding zelf, en daarna op de kaart en bovenaan de klantenpagina zolang de zaak kiest. Zie [0009](docs/decisions/0009-aanbieding-zichtbaar.md).
 - Nodig in Supabase: edge secret `GOOGLE_WALLET_SA_JSON` (sleutel van het Google-serviceaccount) en de rijen `functions_url` en `anon_key` in `private.app_config`.
 - De Google-kaart staat in testmodus tot de publicatierechten aangevraagd zijn in de Pay & Wallet-console.
@@ -57,7 +57,11 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 
 **Welkomstmail** (optie per zaak, standaard uit): zodra een nieuwe klant op "Toevoegen aan Wallet" tikt, krijgt hij één mail in de huisstijl van de zaak (database-trigger `wallet_passes_welcome_mail` → serverfunctie `welcome-mail` → Resend). De tekst staat in `merchant_welcome_mail`. Nodig in Supabase: de secrets `RESEND_API_KEY` en `MAIL_FROM`. Zie [0012](docs/decisions/0012-welkomstmail.md).
 
-**Huisstijl per zaak**: in het beheerscherm (/admin) heeft elke zaak een knop **Huisstijl**. Daar laad je het logo op (PNG/JPG/WebP, max. 2 MB, opslag `logos` in Supabase), kies je vier kleuren, een slogan, een tekstlogo (als er geen afbeelding is) en de naam van de beloning, met een voorbeeld van de klantenpagina en de Wallet-kaart. Bewaren werkt ook meteen de Google Wallet-kaartsoort bij. Enkel voor de platformbeheerder met tweestapsverificatie.
+**Welkomstcadeau** (per zaak, `merchants.welcome_gift`): een nieuwe klant met een Wallet-kaart heeft één keer een cadeau tegoed. De kassa en de klantfiche tonen het tot iemand op "Meegegeven" tikt; daarna staat het in het logboek. Zie [0013](docs/decisions/0013-welkomstcadeau-kassa.md).
+
+**Beloningen per zaak**: 1 tot 5 beloningen, elk bij een aantal stempels, en optioneel een bedrag per stempel (bv. € 25). De kassa tikt dan het aankoopbedrag in en de app rekent de stempels uit. Instellen in /admin → Huisstijl. Zie [0016](docs/decisions/0016-beloningen-per-stand.md).
+
+**Huisstijl per zaak**: in het beheerscherm (/admin) heeft elke zaak een knop **Huisstijl**. Daar laad je het logo op (PNG/JPG/WebP, max. 2 MB, opslag `logos` in Supabase), kies je vier kleuren, een slogan, een tekstlogo (als er geen afbeelding is) en de beloningen, met een voorbeeld van de klantenpagina en de Wallet-kaart. Bewaren werkt ook meteen de Google Wallet-kaartsoort bij. Enkel voor de platformbeheerder met tweestapsverificatie.
 
 **Klantenpagina per zaak**: in /admin heeft elke zaak een knop **Klantenpagina**. Daar stel je de omslagfoto, het logo, de slogan en de knoppen in (sparen, menu, wifi, anonieme feedback, Google-review): aan of uit, volgorde, tekst en link, met een live voorbeeld. Een knop zonder link of gegevens blijft verborgen. De zaakvoerder leest de anonieme feedback onder Overzicht. Zie [0008](docs/decisions/0008-klantenpagina-instelbaar.md).
 

@@ -1,10 +1,11 @@
 // Serverfunctie voor de klantenpagina:
 //  - "push-key": het publieke deel van de sleutel voor webmeldingen
 //  - "google-save-link": de link "Toevoegen aan Google Wallet" voor de klant op deze gsm
+//  - "google-saved": staat de kaart van deze klant in Google Wallet?
 //  - "admin-sync-class": na een wijziging van de huisstijl de Google-kaartsoort bijwerken (enkel beheerder)
 import { corsHeaders, json } from "../_shared/cors.ts";
 import { asAdmin, asCaller, loadCustomer, loadMerchant } from "../_shared/admin.ts";
-import { APP_URL, ensureClass, objectId, saveUrl } from "../_shared/google-wallet.ts";
+import { APP_URL, ensureClass, isSaved, objectId, saveUrl } from "../_shared/google-wallet.ts";
 import { belgianDate } from "../_shared/quotes.ts";
 import { vapid } from "../_shared/push.ts";
 
@@ -43,7 +44,17 @@ Deno.serve(async (req) => {
         customer_id: customer.id, last_balance: customer.stamp_balance, last_credits: customer.reward_credits,
       }, { onConflict: "customer_id", ignoreDuplicates: true });
 
-      return json({ url: await saveUrl(merchant, customer, ORIGIN_RE.test(origin) ? origin : APP_URL) });
+      // Opnieuw laden: met de eerste kaart kent de database ook het welkomstcadeau toe.
+      return json({ url: await saveUrl(merchant, await loadCustomer(admin, customer.id), ORIGIN_RE.test(origin) ? origin : APP_URL) });
+    }
+
+    if (body.action === "google-saved") {
+      const { data: info, error } = await asCaller(req).rpc("customer_wallet_info", { p_slug: body.slug ?? "" });
+      if (error) return json({ error: error.message }, 403);
+      const saved = await isSaved(await loadCustomer(admin, info.customer_id));
+      // Bewaren, zodat ook de kassa het ziet.
+      await admin.from("wallet_passes").update({ saved }).eq("customer_id", info.customer_id).eq("platform", "google");
+      return json({ saved });
     }
 
     if (body.action === "admin-sync-class") {

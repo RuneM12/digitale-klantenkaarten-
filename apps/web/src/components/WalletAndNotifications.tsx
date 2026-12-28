@@ -1,17 +1,65 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { customerClient as sb, errorText } from "../lib/supabase";
 import { base64UrlToBytes, isIOS, isStandalone, pushSupported } from "../lib/push";
 
-// Op de klantenpagina: de kaart in Google of Apple Wallet zetten en webmeldingen aanzetten.
-// Beide zijn een keuze van de klant (toestemming per kanaal).
+// Op de klantenpagina: de kaart in Google of Apple Wallet zetten. De Wallet-kaart geeft de meldingen;
+// webmeldingen (die een browser kan blokkeren) bieden we enkel aan waar Wallet niet kan.
+// Alles is een keuze van de klant.
+// Daaronder het welkomstcadeau, dat pas klaarstaat met een Wallet-kaart.
+// Staat de kaart al in Wallet, dan verdwijnt alles: die kaart toont het cadeau en geeft zelf al meldingen.
+
+type WalletState = { saved: boolean; requested: boolean };
+
+/** saved: staat de kaart in de Wallet van dit soort toestel? Bij twijfel nee, dan blijft de knop staan.
+ *  requested: ooit een Google-kaart aangemaakt, en toen het cadeau al gekregen. */
+async function walletState(slug: string): Promise<WalletState> {
+  const { data } = await sb.rpc("customer_wallet_status", { p_slug: slug });
+  const requested = data?.google === true;
+  if (isIOS) return { saved: data?.apple === true, requested };
+  if (!requested) return { saved: false, requested };
+  // Ooit aangevraagd; enkel Google weet of de klant de kaart ook bewaarde.
+  const { data: google } = await sb.functions.invoke("customer-wallet", { body: { action: "google-saved", slug } });
+  return { saved: google?.saved === true, requested };
+}
 
 type PushState = "unknown" | "off" | "on" | "blocked" | "busy";
 
-export function WalletAndNotifications({ slug, color }: { slug: string; color: string }) {
+export function WalletAndNotifications({ slug, color, gift }: {
+  slug: string;
+  color: string;
+  /** Welkomstcadeau van de zaak. pending: staat al klaar voor deze klant. */
+  gift?: { title: string; pending: boolean; firstPurchase: boolean; borderColor: string } | null;
+}) {
   const [walletBusy, setWalletBusy] = useState(false);
   const [push, setPush] = useState<PushState>("unknown");
   const [error, setError] = useState<string | null>(null);
   const [appleReady, setAppleReady] = useState(false);
+  const [wallet, setWallet] = useState<WalletState | null>(null); // null = nog aan het nakijken
+  const inWallet = wallet?.saved ?? null;
+  const [adding, setAdding] = useState(false);
+
+  const checkWallet = useCallback(() => {
+    walletState(slug).catch(() => ({ saved: false, requested: false })).then(setWallet);
+  }, [slug]);
+
+  // Bij het openen, en telkens de klant terugkomt op deze pagina (bijvoorbeeld uit Wallet).
+  useEffect(() => {
+    checkWallet();
+    const onVisible = () => { if (document.visibilityState === "visible") checkWallet(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [checkWallet]);
+
+  // Op iPhone schuift Wallet over de pagina zonder ze te verlaten: na de tik twee minuten lang nakijken.
+  useEffect(() => {
+    if (!adding || inWallet) return;
+    const timer = window.setInterval(checkWallet, 4000);
+    const stop = window.setTimeout(() => setAdding(false), 120_000);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(stop);
+    };
+  }, [adding, inWallet, checkWallet]);
 
   useEffect(() => {
     if (!isIOS) return;
@@ -42,6 +90,7 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
     const { data, error } = await sb.functions.invoke("apple-wallet", { body: { action: "pass-link", slug } });
     setWalletBusy(false);
     if (error || !data?.url) return setError("De Wallet-kaart kon niet aangemaakt worden. Probeer het later opnieuw.");
+    setAdding(true);
     window.location.href = data.url;
   }
 
@@ -80,13 +129,40 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
     setPush("off");
   }
 
+  if (inWallet === null) return null;
+  // Webmeldingen die al aan staan, moet de klant altijd kunnen uitzetten.
+  if (inWallet) {
+    return push === "on" ? (
+      <section className="card wallet-card">
+        <div className="row-between push-on">
+          <span>🔔 Meldingen staan aan</span>
+          <button className="link" onClick={disablePush}>Uitzetten</button>
+        </div>
+      </section>
+    ) : null;
+  }
+
+  const walletPossible = !isIOS || appleReady;
+  const showGift = gift && walletPossible && (gift.pending || !wallet?.requested);
+
   return (
+    <>
     <section className="card wallet-card">
-      <h2>Blijf op de hoogte</h2>
-      <p className="muted small">
-        Zet uw kaart in uw Wallet of zet meldingen aan. Zo ziet u uw stempels altijd en krijgt u een seintje
-        bij een beloning of een aanbieding. U kan dit op elk moment weer uitzetten.
-      </p>
+      {walletPossible ? (
+        <>
+          <h2>Zet uw klantenkaart in uw Wallet</h2>
+          <ul className="wallet-benefits">
+            <li><strong>Altijd bij de hand</strong>, zonder app of plastic kaartje</li>
+            <li><strong>Uw stempels</strong> altijd up-to-date op uw telefoon</li>
+            <li><strong>Een seintje</strong> bij een beloning of aanbieding</li>
+          </ul>
+        </>
+      ) : (
+        <>
+          <h2>Blijf op de hoogte</h2>
+          <p className="muted small">Zet meldingen aan en krijg een seintje bij een beloning of een aanbieding.</p>
+        </>
+      )}
 
       {error && <p className="notice error" role="alert">{error}</p>}
 
@@ -107,7 +183,7 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
             <span>🔔 Meldingen staan aan</span>
             <button className="link" onClick={disablePush}>Uitzetten</button>
           </div>
-        ) : push === "blocked" ? (
+        ) : walletPossible ? null : push === "blocked" ? (
           <p className="muted small">
             Meldingen zijn geblokkeerd voor deze site. U kan ze toelaten in de instellingen van uw browser.
           </p>
@@ -127,6 +203,23 @@ export function WalletAndNotifications({ slug, color }: { slug: string; color: s
           </ol>
         </div>
       ) : null}
+
+      <p className="muted small">
+        {walletPossible
+          ? "U kan uw Wallet-kaart altijd verwijderen en meldingen altijd uitzetten."
+          : "U kan meldingen altijd weer uitzetten."}
+      </p>
     </section>
+
+    {showGift && (
+      <section className="card reward" style={{ borderColor: gift.borderColor }}>
+        <strong>🎁 {gift.title}</strong>
+        <p>
+          Uw welkomstcadeau bij uw {gift.firstPurchase ? "eerste" : "volgende"} aankoop,
+          {" "}<strong>zodra uw klantenkaart in uw Wallet staat</strong>.
+        </p>
+      </section>
+    )}
+    </>
   );
 }

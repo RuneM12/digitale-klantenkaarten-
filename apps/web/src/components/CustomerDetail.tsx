@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase, errorText } from "../lib/supabase";
 import { useStaff } from "../lib/staff";
+import { loadGifts, loadRewards, type OpenReward } from "../lib/gift";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
+import { loadWalletStates, walletText, type WalletStates } from "../lib/walletState";
 import { StampGrid } from "./StampGrid";
 import { BirthdayInput, formatBirthday, parseBirthday, splitBirthday, type BirthdayParts } from "./BirthdayInput";
 import { LogList, type LogEntry } from "./LogTab";
@@ -32,6 +34,9 @@ export function CustomerDetail({ merchant, customerId, onClose }: {
 }) {
   const { rpc } = useStaff();
   const [customer, setCustomer] = useState<Customer | null>(null);
+  const [gift, setGift] = useState<string | undefined>();
+  const [rewards, setRewards] = useState<OpenReward[]>([]);
+  const [wallets, setWallets] = useState<WalletStates | null>(null);
   const [history, setHistory] = useState<LogEntry[]>([]);
   const [flash, setFlash] = useState<Flash>(null);
   const [editing, setEditing] = useState(false);
@@ -44,6 +49,9 @@ export function CustomerDetail({ merchant, customerId, onClose }: {
       .eq("id", customerId)
       .single();
     setCustomer(data as Customer | null);
+    setGift((await loadGifts([customerId])).get(customerId));
+    setRewards((await loadRewards([customerId])).get(customerId) ?? []);
+    setWallets(await loadWalletStates(merchant.id));
     const log = await rpc<LogEntry[]>("activity_log", { p_merchant_id: merchant.id, p_limit: 50, p_customer_id: customerId });
     setHistory(log.data ?? []);
   }, [customerId, merchant.id, rpc]);
@@ -52,10 +60,19 @@ export function CustomerDetail({ merchant, customerId, onClose }: {
 
   if (!customer) return <p className="muted">Laden…</p>;
 
-  async function redeem() {
-    const { data, error } = await rpc<{ reward_title: string }>("redeem_reward", { p_customer_id: customerId });
+  async function redeem(reward: OpenReward) {
+    const { data, error } = await rpc<{ reward_title: string }>("redeem_reward", {
+      p_customer_id: customerId, p_customer_reward_id: reward.id,
+    });
     setFlash(error || !data ? { kind: "error", text: error ?? "Er liep iets mis." }
-                            : { kind: "success", text: `${data.reward_title} meegegeven.` });
+                            : { kind: "success", text: `${data.reward_title} ingewisseld.` });
+    load();
+  }
+
+  async function giveGift() {
+    const { data, error } = await rpc<{ gift: string }>("give_welcome_gift", { p_customer_id: customerId });
+    setFlash(error || !data ? { kind: "error", text: error ?? "Er liep iets mis." }
+                            : { kind: "success", text: `${data.gift} meegegeven.` });
     load();
   }
 
@@ -96,6 +113,7 @@ export function CustomerDetail({ merchant, customerId, onClose }: {
               <dt>Laatste bezoek</dt>
               <dd>{customer.last_visit_at ? new Date(customer.last_visit_at).toLocaleDateString("nl-BE") : "–"}</dd>
               <dt>Kaart op gsm</dt><dd>{customer.auth_user_id ? "ja" : "nee (enkel aan de kassa)"}</dd>
+              {wallets && (<><dt>Kaart in Wallet</dt><dd>{walletText(wallets[customer.id])}</dd></>)}
               {customer.tags.length > 0 && (<><dt>Labels</dt><dd>{customer.tags.join(", ")}</dd></>)}
               {customer.notes && (<><dt>Notitie</dt><dd className="pre">{customer.notes}</dd></>)}
             </dl>
@@ -106,10 +124,16 @@ export function CustomerDetail({ merchant, customerId, onClose }: {
           <h2>Stempelkaart</h2>
           <StampGrid balance={customer.stamp_balance} goal={merchant.stamp_goal} color={color} />
           <p className="center-text"><strong>{customer.stamp_balance} van {merchant.stamp_goal}</strong> stempels</p>
-          {customer.reward_credits > 0 && (
+          {rewards.map((r) => (
+            <div key={r.id} className="reward-box">
+              <span>🎁 Tegoed: {r.title}</span>
+              <button className="small" onClick={() => redeem(r)}>Inwisselen</button>
+            </div>
+          ))}
+          {gift && (
             <div className="reward-box">
-              <span>🎁 {customer.reward_credits} beloning{customer.reward_credits > 1 ? "en" : ""} tegoed</span>
-              <button className="small" onClick={redeem}>Inwisselen</button>
+              <span>🎁 Welkomstcadeau: {gift}</span>
+              <button className="small" onClick={giveGift}>Meegegeven</button>
             </div>
           )}
           <AdjustForm customerId={customer.id} balance={customer.stamp_balance} goal={merchant.stamp_goal}
@@ -188,9 +212,9 @@ function EditForm({ customer, onSaved, onCancel }: { customer: Customer; onSaved
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const hasBirthday = birthday.day || birthday.month || birthday.year;
+    const hasBirthday = birthday.day || birthday.month;
     const iso = hasBirthday ? parseBirthday(birthday) : null;
-    if (hasBirthday && !iso) return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03 1988.");
+    if (hasBirthday && !iso) return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03.");
     setBusy(true);
     setError(null);
     const { error } = await supabase.from("customers").update({

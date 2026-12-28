@@ -79,6 +79,10 @@ a.button.secondary { background: #fff; color: #1f2937; border: 1px solid #d1d5db
 .tab.active { opacity: 1; background: rgb(255 255 255 / 0.18); }
 @media (max-width: 640px) { .topbar { flex-wrap: wrap; } .tabs { order: 3; width: 100%; } }
 
+.feed { list-style: none; margin: 1rem 0 0; padding: 0; }
+.feed li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.6rem 0; border-top: 1px solid #e5e7eb; }
+.wallet-pill { display: inline-block; align-self: flex-start; font-size: 0.75rem; font-weight: 500; padding: 0.05rem 0.45rem; border-radius: 999px; background: #f1f5f9; color: #475569; }
+.wallet-pill.on { background: #dcfce7; color: #14532d; }
 .live { font-size: 0.8rem; color: #9ca3af; }
 .live.on { color: #16a34a; }
 .queue { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
@@ -88,7 +92,21 @@ a.button.secondary { background: #fff; color: #1f2937; border: 1px solid #d1d5db
 .count-buttons { display: flex; gap: 0.4rem; align-items: center; }
 .count-buttons button { min-width: 52px; font-variant-numeric: tabular-nums; }
 .count-buttons input { width: 80px; }
+.amount-form { display: flex; flex-wrap: wrap; gap: 0.4rem 0.6rem; align-items: flex-end; justify-content: flex-end; }
+.amount-form label { display: grid; gap: 0.25rem; }
+.amount-form > .small { flex-basis: 100%; text-align: right; }
+.amount-field { display: flex; align-items: center; gap: 0.4rem; font-weight: 600; }
+.amount-field input { width: 7rem; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.amount-form button { min-width: 9.5rem; }
+.count-details summary { cursor: pointer; text-align: right; }
+.count-details[open] summary { margin-bottom: 0.4rem; }
 .reward-tag { margin-top: 0.35rem; font-size: 0.9rem; color: #92400e; }
+
+.reward-rows { display: grid; gap: 0.5rem; }
+.reward-rows .row > input:first-child { width: 4.5rem; flex: none; }
+.reward-rows .row > input:nth-child(2) { flex: 1; min-width: 0; }
+.gift-tag { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.5rem; padding: 0.5rem 0.75rem;
+  border-radius: 8px; background: #fef3c7; color: #78350f; font-size: 0.95rem; }
 
 .customer { min-height: 100vh; }
 .customer-head { color: #fff; padding: 1.75rem 1.25rem 2.5rem; text-align: center; position: relative; }
@@ -141,13 +159,12 @@ label.row input[type="checkbox"] { margin-top: 0.2rem; flex: none; width: 1.1rem
 .customer-head.light .badge { background: rgb(0 0 0 / 0.08); color: inherit; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Verjaardag: drie korte vakjes om zelf te typen (geen datumkiezer) */
+/* Verjaardag: twee korte vakjes om zelf te typen (geen datumkiezer) */
 fieldset.birthday { border: 0; padding: 0; margin: 0; }
 fieldset.birthday legend { padding: 0; margin-bottom: 0.35rem; font-weight: 500; }
 .birthday-fields { display: flex; align-items: center; gap: 0.4rem; }
 .birthday-fields label { margin: 0; }
 .birthday-fields input { width: 3.6rem; text-align: center; }
-.birthday-fields input.year { width: 5rem; }
 
 /* ---------- Stap 3: klantfiche, logboek, medewerkers ---------- */
 h3 { font-size: 1rem; margin: 0; }
@@ -263,6 +280,9 @@ button.danger { background: #b91c1c; }
 .sent-message { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.55rem 0.25rem; }
 
 .wallet-card > * { margin: 0; }
+.wallet-benefits { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
+.wallet-benefits li { padding-left: 1.6rem; position: relative; }
+.wallet-benefits li::before { content: "✓"; position: absolute; left: 0; font-weight: 700; color: #15803d; }
 .sent-title { margin: 1.25rem 0 0.25rem; }
 
 /* Huisstijl */
@@ -401,3 +421,5 @@ button.back-button { position: absolute; top: 0.6rem; left: 0.75rem; background:
 .push-preview { display: flex; flex-direction: column; gap: 0.4rem; }
 .push-bubble { display: flex; flex-direction: column; background: #eef0f3; border-radius: 16px; padding: 0.75rem 1rem;
   overflow-wrap: anywhere; }
+
+label.row.no-wifi { margin-top: 0.6rem; }

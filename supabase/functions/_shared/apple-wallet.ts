@@ -11,7 +11,8 @@ import { zipSync } from "npm:fflate@0.8.2";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { APP_URL, type Customer, type Merchant } from "./google-wallet.ts";
 import { belgianDate, quoteOfTheDay } from "./quotes.ts";
-import { shortDate } from "./offer.ts";
+import { bodyOf, fullDate, shortDate } from "./offer.ts";
+import { howToSave, nextTier, readyText } from "./rewards.ts";
 
 export type AppleConfig = {
   team_id: string | null;
@@ -150,16 +151,23 @@ function textOn(hex: string | undefined): string {
   return lum > 0.6 ? "rgb(31, 41, 55)" : "rgb(255, 255, 255)";
 }
 
-export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass, _hasLogoImage: boolean, rewardTitle = "uw beloning") {
-  const toGo = Math.max(0, m.stamp_goal - c.stamp_balance);
+/** Loopt er een aanbieding op deze kaart? */
+function currentOffer(p: ApplePass) {
+  return p.offer_title && p.offer_text && p.offer_until && p.offer_until >= belgianDate()
+    ? { title: p.offer_title, text: p.offer_text, body: bodyOf(p.offer_text, p.offer_title), until: p.offer_until, label: `NIEUWS T/M ${shortDate(p.offer_until).toUpperCase()}` }
+    : null;
+}
+
+/** offerOnStrip: de aanbieding staat al volledig op de afbeelding (zie offerStrip). */
+export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass, offerOnStrip = false) {
+  const next = nextTier(m, c.stamp_balance);
+  const toGo = Math.max(0, next.threshold - c.stamp_balance);
   const bg = m.branding.primary_color ?? "#1B2F5E";
   const accent = m.branding.highlight_color ?? m.branding.accent_color;
   // Loopt er een aanbieding, dan staat ze op de voorkant en met de volledige tekst bovenaan de
   // achterkant. Enkel "bericht" geeft een melding: bij twee gewijzigde velden met een melding
   // kiest de iPhone zelf wat hij toont.
-  const offer = p.offer_title && p.offer_text && p.offer_until && p.offer_until >= belgianDate()
-    ? { title: p.offer_title, text: p.offer_text, label: `NIEUWS T/M ${shortDate(p.offer_until).toUpperCase()}` }
-    : null;
+  const offer = currentOffer(p);
   const message = {
     key: "bericht",
     label: "Laatste bericht",
@@ -181,7 +189,8 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
   // Bewust zonder changeMessage: de kaart verandert elke dag, maar stil.
   if (m.branding.daily_quote) back.push({ key: "quote", label: "QUOTE VAN DE DAG", value: quoteOfTheDay() });
   if (!offer) back.push(message);
-  back.push({ key: "spaar", label: "Zo spaart u", value: `${m.stamp_goal} stempels = ${rewardTitle}.` });
+  back.push({ key: "spaar", label: "Zo spaart u", value: howToSave(m) });
+  if (c.welcome_gift) back.push({ key: "welkom", label: "Welkomstcadeau", value: `${c.welcome_gift} bij uw eerste aankoop.` });
   back.push({
     key: "online",
     label: "Uw kaart online",
@@ -190,7 +199,8 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
   });
   if (m.branding.tagline) back.push({ key: "zaak", label: m.name, value: m.branding.tagline });
 
-  const ready = c.reward_credits > 0;
+  const ready = readyText(c);
+  const readyCount = c.reward_credits + (c.welcome_gift ? 1 : 0);
   return {
     formatVersion: 1,
     passTypeIdentifier: cfg.pass_type_id,
@@ -206,7 +216,7 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
     foregroundColor: textOn(bg),
     labelColor: accent && /^#[0-9a-f]{6}$/i.test(accent) && contrast(accent, bg) > 2.5 ? rgb(accent, "#B8894F") : textOn(bg),
     sharingProhibited: true,
-    ...featuredActions(m),
+    ...featuredActions(m, Boolean(offer)),
     storeCard: {
       // Kop: zichtbaar als de kaart tussen andere kaarten in Wallet zit.
       headerFields: [{ key: "stempels", label: "STEMPELS", value: `${c.stamp_balance}/${m.stamp_goal}` }],
@@ -215,26 +225,33 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
       secondaryFields: [
         { key: "naam", label: "KLANT", value: c.first_name },
         ready
-          ? { key: "status", label: "KLAAR OM IN TE WISSELEN", value: c.reward_credits === 1 ? "1 beloning" : `${c.reward_credits} beloningen`, textAlignment: "PKTextAlignmentRight", changeMessage: "Uw beloning wacht op u: %@" }
+          ? { key: "status", label: "KLAAR OM IN TE WISSELEN", value: readyCount === 1 ? "1 beloning" : `${readyCount} beloningen`, textAlignment: "PKTextAlignmentRight" }
           : { key: "status", label: "NOG TE SPAREN", value: `${toGo} ${toGo === 1 ? "stempel" : "stempels"}`, textAlignment: "PKTextAlignmentRight" },
       ],
-      // De aanbieding krijgt de hele regel; de beloning staat dan nog op de achterkant ("Zo spaart u").
-      auxiliaryFields: [offer
+      // Lukte de afbeelding met de aanbieding niet, dan komt de titel hier in de plaats van de beloning.
+      // Zonder changeMessage: de melding over een beloning komt van "bericht" (zie wallet-sync).
+      auxiliaryFields: [offer && !offerOnStrip
         ? { key: "nieuws", label: offer.label, value: offer.title }
-        : { key: "beloning", label: "BELONING", value: rewardTitle }],
+        : ready
+          ? { key: "beloning", label: c.reward_credits > 0 ? "KLAAR VOOR U" : "BIJ UW EERSTE AANKOOP", value: ready }
+          : { key: "beloning", label: (m.tiers?.length ?? 0) > 1 ? "VOLGENDE BELONING" : "BELONING", value: next.title }],
       backFields: back,
     },
   };
 }
 
 /**
- * Tikbare tegel onder de open kaart (iOS 27 en later; oudere iPhones negeren dit en tonen enkel de
+ * Tikbare tegels onder de open kaart, hoogstens twee (iOS 27 en later; oudere iPhones negeren dit en tonen enkel de
  * link op de achterkant). Apple kiest titel en icoon per type en heeft geen type "website" of
  * "review": "shop" past het best bij de website van een zaak, de reviewlink blijft op de achterkant.
+ * Loopt er een aanbieding, dan staat eerst een tegel naar de klantenpagina, met de aanbieding bovenaan.
  */
-function featuredActions(m: Merchant) {
-  if (!m.branding.website_url) return {};
-  return { featuredActions: [{ identifier: "website", type: "shop", url: m.branding.website_url }] };
+function featuredActions(m: Merchant, offer: boolean) {
+  const actions = [
+    ...(offer ? [{ identifier: "aanbieding", type: "viewOffersRewards", url: `${APP_URL}/s/${m.slug}` }] : []),
+    ...(m.branding.website_url ? [{ identifier: "website", type: "shop", url: m.branding.website_url }] : []),
+  ];
+  return actions.length ? { featuredActions: actions } : {};
 }
 
 /** Contrastverhouding tussen twee hex-kleuren (WCAG). */
@@ -385,8 +402,11 @@ function cropToContent(img: Image): Image {
   return (img as any).clone().crop(x0, y0, x1 - x0 + 1, y1 - y0 + 1) as Image;
 }
 
-/** Stempelrij als strip-afbeelding: gevulde rondjes voor behaalde stempels, open rondjes voor de rest. */
-async function stampStrip(m: Merchant, have: number, scale: number): Promise<Uint8Array> {
+/**
+ * Stempelrij als strip-afbeelding: gevulde rondjes voor behaalde stempels, open rondjes voor de rest.
+ * Een ster staat bij de stempels die een beloning geven (enkel bij meer dan één beloning).
+ */
+export async function stampStrip(m: Merchant, have: number, scale: number): Promise<Uint8Array> {
   const W = 375 * scale, H = 144 * scale;
   const Img = await imageLib();
   const img = new Img(W, H);
@@ -436,13 +456,98 @@ async function stampStrip(m: Merchant, have: number, scale: number): Promise<Uin
       }
     }
   };
+  const star = (cx: number, cy: number) => {
+    const R = r * 0.56;
+    const pts = Array.from({ length: 10 }, (_, k) => {
+      const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? R * 0.45 : R;
+      return [cx + q * Math.cos(a), cy + q * Math.sin(a)];
+    });
+    const inside = (x: number, y: number) => {
+      let hit = false;
+      for (let i = 0, j = 9; i < 10; j = i++) {
+        const [xi, yi] = pts[i], [xj, yj] = pts[j];
+        if (yi > y !== yj > y && x < (xj - xi) * (y - yi) / (yj - yi) + xi) hit = !hit;
+      }
+      return hit;
+    };
+    for (let y = Math.floor(cy - R); y <= Math.ceil(cy + R); y++) for (let x = Math.floor(cx - R); x <= Math.ceil(cx + R); x++) {
+      let cover = 0; // 4 x 4 punten per pixel, voor zachte randen
+      for (let k = 0; k < 16; k++) if (inside(x + (k % 4 + 0.5) / 4, y + ((k >> 2) + 0.5) / 4)) cover += 1 / 16;
+      const i = (y * W + x) * 4;
+      for (let k = 0; k < 3; k++) b[i + k] = Math.round(b[i + k] * (1 - cover) + gold[k] * cover);
+    }
+  };
+  const tiers = m.tiers ?? [];
+  const milestones = new Set(tiers.length > 1 ? tiers.map((t) => t.threshold) : []);
   for (let n = 0; n < goal; n++) {
     const row = Math.floor(n / perRow), col = n % perRow;
     const inRow = row === rows - 1 ? goal - perRow * (rows - 1) : perRow;
     const rowOx = ox + (perRow - inRow) * cell / 2;
-    paint(rowOx + (col + 0.5) * cell, oy + (row + 0.5) * cell, n < have);
+    const cx = rowOx + (col + 0.5) * cell, cy = oy + (row + 0.5) * cell;
+    paint(cx, cy, n < have);
+    if (n >= have && milestones.has(n + 1)) star(cx, cy);
   }
   return await img.encode();
+}
+
+let fonts: { bold: Uint8Array; medium: Uint8Array } | null = null;
+async function loadFonts() {
+  if (!fonts) {
+    const get = async (name: string) => {
+      const res = await fetch(`${APP_URL}/fonts/${name}`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      // Een onbekend adres geeft bij onze webapp een pagina terug, geen fout.
+      if (!res.ok || bytes[0] !== 0 || bytes[1] !== 1) throw new Error(`Lettertype ${name} ontbreekt`);
+      return bytes;
+    };
+    fonts = { bold: await get("Inter-Bold.ttf"), medium: await get("Inter-Medium.ttf") };
+  }
+  return fonts;
+}
+
+/**
+ * De lopende aanbieding op de plaats van de stempelrij. Een tik op de melding opent altijd de
+ * kaart (Apple laat niets anders toe), dus daar moet de klant de volledige tekst meteen lezen.
+ * Een tekstveld kan dat niet: een storeCard toont alle velden op één regel en kapt lange tekst af.
+ */
+export async function offerStrips(m: Merchant, title: string, text: string, until: string): Promise<Uint8Array[]> {
+  // deno-lint-ignore no-explicit-any
+  const Img = await imageLib() as any;
+  const { bold, medium } = await loadFonts();
+  const K = 3, W = 375 * K, H = 144 * K, maxW = W - 32 * K, maxH = H - 16 * K;
+  const pack = ([r, g, b]: number[]) => ((r << 24) | (g << 16) | (b << 8) | 255) >>> 0;
+  const bg = hexRgb(m.branding.primary_color, "#1B2F5E");
+  const ink = pack(textOn(m.branding.primary_color).match(/\d+/g)!.map(Number));
+  const accent = m.branding.highlight_color ?? m.branding.accent_color;
+  const accentInk = accent && /^#[0-9a-f]{6}$/i.test(accent) && contrast(accent, m.branding.primary_color ?? "#1B2F5E") > 2.5
+    ? pack(hexRgb(accent, "#B8894F")) : ink;
+
+  // Het lettertype kent geen emoji's: weglaten in plaats van lege vakjes te tonen.
+  const clean = (s: string) => s.replace(/[^\u0020-\u017F\u2010-\u2026\u20AC]/g, " ").replace(/\s+/g, " ").trim()
+    .replace(/ %/g, "\u00A0%").replace(/€ /g, "€\u00A0"); // "20 %" en "€ 5" niet over twee regels
+  const layout = { maxWidth: maxW, maxHeight: Infinity, wrapStyle: "word", verticalAlign: "left", horizontalAlign: "top", wrapHardBreaks: false };
+  const write = (font: Uint8Array, size: number, s: string, color: number) => Img.renderText(font, size * K, clean(s), color, layout);
+
+  // Zo groot mogelijk, en kleiner tot alles past.
+  let parts: Image[] = [];
+  const gap = 4 * K;
+  const height = () => parts.reduce((h, p) => h + p.height, 0) + gap * (parts.length - 1);
+  for (let k = 1; k >= 0.5; k -= 0.05) {
+    parts = [
+      await write(bold, Math.max(11, 13 * k), `T/M ${fullDate(until).toUpperCase()}`, accentInk),
+      ...(clean(title) ? [await write(bold, 28 * k, title, ink)] : []),
+      ...(clean(text) ? [await write(medium, 19 * k, text, ink)] : []),
+    ];
+    if (height() <= maxH && parts.every((p) => p.width <= maxW)) break;
+  }
+
+  const img = new Img(W, H) as Image;
+  for (let i = 0; i < img.bitmap.length; i += 4) { img.bitmap[i] = bg[0]; img.bitmap[i + 1] = bg[1]; img.bitmap[i + 2] = bg[2]; img.bitmap[i + 3] = 255; }
+  let y = Math.max(0, Math.round((H - height()) / 2));
+  for (const p of parts) { img.composite(p, 16 * K, y); y += p.height + gap; }
+  return [
+    await (await downscale(img, 375, 144)).encode(), await (await downscale(img, 750, 288)).encode(), await img.encode(),
+  ];
 }
 
 let wwdrPem: string | null = null;
@@ -464,17 +569,28 @@ function sha1Hex(data: Uint8Array): string {
 
 /** Bouwt de volledige, ondertekende .pkpass. */
 export async function buildPass(
-  cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass, rewardTitle?: string,
+  cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass,
 ): Promise<Uint8Array> {
   if (!isReady(cfg)) throw new Error("Apple Wallet is nog niet ingesteld");
-  const { files: images, hasLogo } = await passImages(m);
+  const { files: images } = await passImages(m);
   const have = Math.min(c.stamp_balance, m.stamp_goal);
+  // Tijdens een aanbieding toont de kaart die in plaats van de stempelrij; het saldo blijft in de kop staan.
+  const offer = currentOffer(p);
+  let strips: Uint8Array[] | null = null;
+  if (offer) {
+    try {
+      strips = await offerStrips(m, offer.title, offer.body, offer.until);
+    } catch (e) {
+      console.warn("aanbieding op de kaart tekenen mislukt", e); // dan de gewone kaart
+    }
+  }
+  const [strip1, strip2, strip3] = strips ?? [await stampStrip(m, have, 1), await stampStrip(m, have, 2), await stampStrip(m, have, 3)];
   const files: Record<string, Uint8Array> = {
-    "pass.json": new TextEncoder().encode(JSON.stringify(passJson(cfg, m, c, p, hasLogo, rewardTitle))),
+    "pass.json": new TextEncoder().encode(JSON.stringify(passJson(cfg, m, c, p, Boolean(strips)))),
     ...images,
-    "strip.png": await stampStrip(m, have, 1),
-    "strip@2x.png": await stampStrip(m, have, 2),
-    "strip@3x.png": await stampStrip(m, have, 3),
+    "strip.png": strip1,
+    "strip@2x.png": strip2,
+    "strip@3x.png": strip3,
   };
   const manifest: Record<string, string> = {};
   for (const [name, data] of Object.entries(files)) manifest[name] = sha1Hex(data);

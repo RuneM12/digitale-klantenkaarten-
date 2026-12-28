@@ -1,12 +1,14 @@
 // Wordt door de database aangeroepen (trigger) als het saldo van een klant verandert.
-// Werkt de Google Wallet-kaart bij en stuurt een melding bij een nieuwe beloning of
-// als de klant bijna aan zijn beloning is.
+// Werkt de Google Wallet-kaart bij en stuurt meteen een melding bij een nieuwe beloning.
+// "Bijna aan uw beloning" vertrekt pas 24 uur na de laatste stempel: de database roept deze
+// functie dan opnieuw aan (private.queue_near_rewards, zie 0018).
 //
 // Veilig om vaker aan te roepen: de functie leest altijd de echte stand uit de database
 // en onthoudt wat al gemeld is (customer_notify_state). Een melding vertrekt dus nooit twee keer.
 import { json } from "../_shared/cors.ts";
 import { asAdmin, loadCustomer, loadMerchant } from "../_shared/admin.ts";
 import { addMessage, APP_URL, updateObject } from "../_shared/google-wallet.ts";
+import { syncPlan } from "../_shared/rewards.ts";
 import { sendPush } from "../_shared/push.ts";
 import { loadConfig, pushUpdate } from "../_shared/apple-wallet.ts";
 
@@ -48,23 +50,21 @@ Deno.serve(async (req) => {
     };
 
     // 2. Is er iets nieuws om te melden?
-    const { data: state } = await admin.from("customer_notify_state").select("last_balance, last_credits")
+    const { data: state } = await admin.from("customer_notify_state").select("last_balance, last_credits, near_due_at")
       .eq("customer_id", customerId).maybeSingle();
-    await admin.from("customer_notify_state").upsert({
-      customer_id: customerId, last_balance: customer.stamp_balance, last_credits: customer.reward_credits,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "customer_id" });
-    if (!state) return json({ ok: true, card: onCard, apple: await appleUpdate(), notified: false });
-
-    let message: { title: string; body: string } | null = null;
-    const near = merchant.stamp_goal - merchant.near_reward_threshold;
-    if (customer.reward_credits > state.last_credits) {
-      message = { title: `Gefeliciteerd, ${customer.first_name}!`, body: `Uw klantenkaart bij ${merchant.name} is vol. Uw beloning wacht op u.` };
-    } else if (merchant.near_reward_threshold > 0 && customer.stamp_balance >= near && state.last_balance < near
-               && customer.reward_credits <= state.last_credits) {
-      const left = merchant.stamp_goal - customer.stamp_balance;
-      message = { title: "Bijna aan uw beloning", body: `Nog ${left} ${left === 1 ? "stempel" : "stempels"} bij ${merchant.name}.` };
+    const plan = state ? syncPlan(merchant, customer, state, new Date()) : { message: null, near_due_at: null };
+    let message = plan.message;
+    if (message && state?.near_due_at && customer.reward_credits <= state.last_credits) {
+      // Geplande melding: wie ze eerst van de planning haalt, verstuurt ze. Zo vertrekt ze nooit twee keer.
+      const { data: claimed } = await admin.from("customer_notify_state").update({ near_due_at: null })
+        .eq("customer_id", customerId).eq("near_due_at", state.near_due_at).select("customer_id");
+      if (!claimed?.length) message = null;
     }
+    const { error: stateError } = await admin.from("customer_notify_state").upsert({
+      customer_id: customerId, last_balance: customer.stamp_balance, last_credits: customer.reward_credits,
+      near_due_at: plan.near_due_at, updated_at: new Date().toISOString(),
+    }, { onConflict: "customer_id" });
+    if (stateError) throw stateError;
     if (!message) return json({ ok: true, card: onCard, apple: await appleUpdate(), notified: false });
 
     if (onCard && pass) await addMessage(pass.object_id, message.title, message.body);

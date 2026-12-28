@@ -3,6 +3,7 @@ import { BirthdayInput, emptyBirthday, parseBirthday, type BirthdayParts } from 
 import { useParams, useSearchParams } from "react-router-dom";
 import { customerClient as sb, errorText } from "../lib/supabase";
 import { rememberDevice } from "../lib/device";
+import { customerRpc } from "../lib/customerRpc";
 import { StampGrid } from "../components/StampGrid";
 import { TextLogo } from "../components/TextLogo";
 import { CustomerLanding } from "../components/CustomerLanding";
@@ -18,6 +19,9 @@ type Merchant = {
   stamp_goal: number;
   is_demo: boolean;
   reward_title: string | null;
+  rewards: { threshold: number; title: string }[];
+  welcome_gift: string | null;
+  euro_per_stamp: number | null;
   branding: PageBranding;
   customer_page?: CustomerPageSettings;
 };
@@ -26,6 +30,9 @@ type Card = {
   stamp_balance: number;
   stamp_goal: number;
   reward_credits: number;
+  open_rewards: string[];
+  welcome_gift: string | null;
+  next_reward: { threshold: number; title: string } | null;
   near_reward: boolean;
   pending_request_id: string | null;
   pending_number: number | null;
@@ -44,7 +51,8 @@ export function CustomerPage() {
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<false | "sending" | "retrying">(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
 
   const openScreen = useCallback((key: ButtonKey | null) => {
@@ -58,20 +66,22 @@ export function CustomerPage() {
   }, [setParams]);
 
   const loadCard = useCallback(async () => {
-    const { data, error } = await sb.rpc("customer_card", { p_slug: slug });
+    const { data, error } = await customerRpc("customer_card", { p_slug: slug });
     if (error) {
-      setNotice({ kind: "error", text: errorText(error) });
+      setNotice({ kind: "error", text: error });
       return null;
     }
-    setCard(data as Card | null);
-    return data as Card | null;
+    const loaded = data ? { ...(data as Card), open_rewards: data.open_rewards ?? [] } : null;
+    setCard(loaded);
+    return loaded;
   }, [slug]);
 
   // 1. Zaak laden en (anonieme) sessie verzekeren
   useEffect(() => {
     (async () => {
-      const { data: m } = await sb.rpc("public_merchant", { p_slug: slug });
-      setMerchant((m as Merchant) ?? null);
+      const { data: m, error } = await customerRpc("public_merchant", { p_slug: slug });
+      if (error) return setLoadError(error);
+      setMerchant(m ? { ...(m as Merchant), rewards: m.rewards ?? [] } : null);
       if (!m) return;
       const { data: s } = await sb.auth.getSession();
       if (!s.session) {
@@ -97,19 +107,20 @@ export function CustomerPage() {
   const pendingId = card?.pending_request_id ?? null;
   useEffect(() => {
     if (!pendingId) return;
-    const handle = (row: { status: string; stamps_awarded: number; rewards_earned: number }) => {
+    const handle = async (row: { status: string; stamps_awarded: number; rewards_earned: number }) => {
+      // Na het herladen kent de kaart ook de namen van de nieuwe beloningen (laatst verdiend achteraan).
+      const fresh = await loadCard();
       if (row.status === "approved") {
-        const reward = merchant?.reward_title ?? "uw beloning";
+        const earned = fresh?.open_rewards.slice(-row.rewards_earned).join(" en ") || "een beloning";
         setNotice({
           kind: "success",
           text: row.rewards_earned > 0
-            ? `Proficiat! U heeft ${row.rewards_earned > 1 ? `${row.rewards_earned}× ` : ""}${reward.toLowerCase()} verdiend.`
+            ? `Proficiat! U heeft ${earned.toLowerCase()} verdiend.`
             : `+${row.stamps_awarded} ${row.stamps_awarded === 1 ? "stempel" : "stempels"}. Bedankt!`,
         });
       } else if (row.status === "rejected") {
         setNotice({ kind: "info", text: "Uw aanvraag werd niet goedgekeurd. Vraag het gerust aan de kassa." });
       }
-      loadCard();
     };
     const channel = sb
       .channel(`aanvraag-${pendingId}`)
@@ -128,17 +139,28 @@ export function CustomerPage() {
       sb.removeChannel(channel);
       window.clearInterval(poll);
     };
-  }, [pendingId, merchant, loadCard]);
+  }, [pendingId, loadCard]);
 
   async function onRequest() {
-    setBusy(true);
+    setBusy("sending");
     setNotice(null);
-    const { error } = await sb.rpc("request_stamp", { p_slug: slug });
+    const { error } = await customerRpc("request_stamp", { p_slug: slug }, () => setBusy("retrying"));
+    if (error) {
+      setNotice({ kind: "error", text: error });
+      window.scrollTo(0, 0); // de melding staat bovenaan, de knop onderaan
+    } else await loadCard(); // de knop blijft bezet tot het nummer er staat
     setBusy(false);
-    if (error) return setNotice({ kind: "error", text: errorText(error) });
-    loadCard();
   }
 
+  if (loadError) {
+    return (
+      <main className="card narrow">
+        <h1>Geen verbinding</h1>
+        <p>{loadError}</p>
+        <button className="big" onClick={() => window.location.reload()}>Opnieuw proberen</button>
+      </main>
+    );
+  }
   if (merchant === undefined) return <p className="center muted">Laden…</p>;
   if (merchant === null) {
     return <main className="card narrow"><h1>Zaak niet gevonden</h1><p>Controleer de link of scan het bordje opnieuw.</p></main>;
@@ -171,26 +193,33 @@ export function CustomerPage() {
         {notice && <p className={`notice ${notice.kind}`} role="status">{notice.text}</p>}
 
         {card === undefined && <p className="center muted">Laden…</p>}
-        {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={(c) => { setCard(c); rememberDevice(); }} />}
+        {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={(c) => { setCard(c); window.scrollTo(0, 0); rememberDevice(); }} />}
         {card && (
           <>
+            <WalletAndNotifications slug={slug} color={color} gift={merchant.welcome_gift || card.welcome_gift ? {
+              title: card.welcome_gift ?? merchant.welcome_gift!,
+              pending: Boolean(card.welcome_gift),
+              firstPurchase: card.recent_visits.length === 0,
+              borderColor: merchant.branding.highlight_color ?? color,
+            } : null} />
             {offer && <OfferCard offer={offer} color={color} />}
             <section className="card">
               <h2>Dag {card.first_name}</h2>
-              <StampGrid balance={card.stamp_balance} goal={card.stamp_goal} color={color} />
+              <StampGrid balance={card.stamp_balance} goal={card.stamp_goal} color={color}
+                         milestones={merchant.rewards.length > 1 ? merchant.rewards.map((r) => r.threshold) : []} />
               <p className="center-text">
                 <strong>{card.stamp_balance} van {card.stamp_goal}</strong> stempels
               </p>
-              {card.near_reward && card.reward_credits === 0 && (
+              {card.next_reward && (card.near_reward || merchant.rewards.length > 1) && (
                 <p className="center-text muted">
-                  Nog {card.stamp_goal - card.stamp_balance} tot {merchant.reward_title?.toLowerCase() ?? "uw beloning"}.
+                  Nog {card.next_reward.threshold - card.stamp_balance} tot {card.next_reward.title.toLowerCase()}.
                 </p>
               )}
             </section>
 
-            {card.reward_credits > 0 && (
+            {card.open_rewards.length > 0 && (
               <section className="card reward" style={{ borderColor: merchant.branding.highlight_color ?? color }}>
-                <strong>🎁 {card.reward_credits > 1 ? `${card.reward_credits}× ` : ""}{merchant.reward_title ?? "Beloning"}</strong>
+                {card.open_rewards.map((title, i) => <strong key={i}>🎁 {title}</strong>)}
                 <p>Staat klaar. Vraag het aan de kassa wanneer u wil.</p>
               </section>
             )}
@@ -211,12 +240,10 @@ export function CustomerPage() {
                 <p className="muted small">Laat deze pagina open staan.</p>
               </section>
             ) : (
-              <button className="big" style={{ background: color }} disabled={busy} onClick={onRequest}>
-                {busy ? "Bezig…" : "Stempel aanvragen"}
+              <button className="big" style={{ background: color }} disabled={busy !== false} onClick={onRequest}>
+                {busy === "retrying" ? "Trage verbinding, nog even…" : busy ? "Bezig…" : "Stempel aanvragen"}
               </button>
             )}
-
-            <WalletAndNotifications slug={slug} color={color} />
 
             {card.recent_visits.length > 0 && (
               <section className="card">
@@ -360,7 +387,7 @@ function RegisterForm({ slug, merchant, color, onDone }: {
     setError(null);
     const birthday = parseBirthday(birthdayParts);
     if (!birthday) {
-      return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03 1988.");
+      return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03.");
     }
     setBusy(true);
     const { data, error } = await sb.rpc("customer_register", {
@@ -377,11 +404,8 @@ function RegisterForm({ slug, merchant, color, onDone }: {
 
   return (
     <section className="card">
-      <h2>Uw digitale klantenkaart</h2>
-      <p className="muted">
-        Spaar stempels bij {merchant.name}
-        {merchant.reward_title ? ` voor ${merchant.reward_title.toLowerCase()}` : ""}. U hoeft niets te installeren.
-      </p>
+      <h2>Maak uw klantenkaart aan</h2>
+      <p className="muted">Vul uw gegevens in. U hoeft niets te installeren.</p>
       <form className="stack" onSubmit={onSubmit}>
         <label>
           Voornaam
