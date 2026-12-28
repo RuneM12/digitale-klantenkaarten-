@@ -187,8 +187,8 @@ export async function ensureClass(m: Merchant, assetBase: string): Promise<void>
   const curLogo = current.programLogo?.sourceUri?.uri;
   const logoOk = curLogo === prodLogo || curLogo === wanted.programLogo.sourceUri.uri && assetBase !== APP_URL;
   if (!logoOk || current.programName !== wanted.programName || current.issuerName !== m.name || current.hexBackgroundColor !== wanted.hexBackgroundColor) {
-    const { reviewStatus: _r, ...patch } = wanted;
-    const up = await walletApi("PATCH", `/loyaltyClass/${encodeURIComponent(id)}`, patch);
+    // reviewStatus moet mee: zonder die waarde weigert Google (400) elke wijziging aan een goedgekeurde kaartsoort.
+    const up = await walletApi("PATCH", `/loyaltyClass/${encodeURIComponent(id)}`, wanted);
     if (!up.ok) console.warn("kaartsoort bijwerken mislukt", up.status, (await up.text()).slice(0, 200));
   }
 }
