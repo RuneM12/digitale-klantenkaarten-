@@ -15,7 +15,7 @@ Rune wil dat elke medewerker een eigen login heeft, zodat de eigenaar ziet wie w
 
 ## Correcties
 - `adjust_stamps` telt stempels bij of trekt ze af, met een **verplichte reden** (minstens 3 tekens). Elke correctie komt in `adjustments` en dus in het logboek.
-- Een correctie kan de kaart niet vol maken (het nieuwe saldo blijft onder het doel) en kan niet onder 0 gaan. Een beloning verdienen gaat altijd via een goedgekeurd bezoek.
+- Een correctie kan de kaart niet vol maken (het nieuwe saldo blijft onder het doel) en kan niet onder 0 gaan. Een beloning verdienen gaat altijd via een goedgekeurd bezoek (sinds [0025](0025-correctie-geeft-beloning.md) ook via een correctie).
 
 ## Gevolgen en alternatieven
 - Een echte Supabase-login per medewerker (met e-mail) is zwaarder: e-mailadressen nodig en voortdurend in- en uitloggen op een gedeelde computer. Dat kozen we daarom niet.

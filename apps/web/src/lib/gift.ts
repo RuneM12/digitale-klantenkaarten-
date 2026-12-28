@@ -23,3 +23,11 @@ export async function loadRewards(customerIds: string[]): Promise<Map<string, Op
   for (const r of data ?? []) map.set(r.customer_id, [...(map.get(r.customer_id) ?? []), { id: r.id, title: r.title }]);
   return map;
 }
+
+export type Tier = { threshold: number; title: string };
+
+/** Bij welke stempels deze zaak een beloning geeft, van laag naar hoog. */
+export async function loadTiers(slug: string): Promise<Tier[]> {
+  const { data } = await supabase.rpc("public_merchant", { p_slug: slug });
+  return (data as { rewards?: Tier[] } | null)?.rewards ?? [];
+}

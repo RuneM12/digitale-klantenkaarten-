@@ -18,7 +18,7 @@ Lucky Meat wil een welkomstburger, 5 % korting bij 5 stempels en 10 % bij 10 ste
 
 - Een aankoop onder het bedrag per stempel geeft niets en wordt niet bewaard.
 - Of twee kortingen samen mogen, beslist de zaak aan de kassa. Het systeem past de korting niet zelf toe.
-- Een correctie geeft geen beloning, en dezelfde stand geeft per kaart maar één keer een beloning.
+- Een correctie geeft geen beloning (vervangen door [0025](0025-correctie-geeft-beloning.md)), en dezelfde stand geeft per kaart maar één keer een beloning.
 - Het aankoopbedrag is een persoonsgegeven: vermelden in de privacyverklaring.
 
 **Online zetten**

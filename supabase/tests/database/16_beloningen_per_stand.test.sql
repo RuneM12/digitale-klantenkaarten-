@@ -69,7 +69,7 @@ select pg_temp.login_als('00000000-0000-0000-0000-0000000016a1');
 select is(pg_temp.stempel(4), '4|0|[]', '4 stempels: nog niets');
 select is(pg_temp.stempel(1), '5|1|["5 % korting"]', '5 stempels: 5 % korting, kaart loopt door');
 select lives_ok($$select public.adjust_stamps('16000000-0000-0000-0000-0000000000c1', -1, 'vergissing')$$, 'correctie naar 4');
-select is(pg_temp.stempel(1), '5|1|[]', 'opnieuw aan 5: geen tweede keer dezelfde beloning');
+select is(pg_temp.stempel(1), '5|1|["5 % korting"]', 'opnieuw aan 5: de vervallen korting is terug, niet dubbel');
 select is(public.redeem_reward('16000000-0000-0000-0000-0000000000c1') ->> 'reward_title', '5 % korting', 'inwisselen aan de kassa');
 select is((select stamp_balance from public.customers where id = '16000000-0000-0000-0000-0000000000c1'), 5, 'inwisselen kost geen stempels');
 select throws_ok($$select public.redeem_reward('16000000-0000-0000-0000-0000000000c1')$$, 'P0001', null, 'maar één keer inwisselen');
