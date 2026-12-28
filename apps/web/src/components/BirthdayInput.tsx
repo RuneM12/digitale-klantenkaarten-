@@ -1,9 +1,9 @@
-// Verjaardag als drie korte vakjes (dag / maand / jaar) om zelf te typen.
-// Een datumkiezer is op een gsm lastig om een geboortejaar te kiezen.
+// Verjaardag als twee korte vakjes (dag / maand) om zelf te typen.
+// Het geboortejaar vragen we niet: het is niet nodig en wel persoonlijk.
 
-export type BirthdayParts = { day: string; month: string; year: string };
+export type BirthdayParts = { day: string; month: string };
 
-export const emptyBirthday: BirthdayParts = { day: "", month: "", year: "" };
+export const emptyBirthday: BirthdayParts = { day: "", month: "" };
 
 export function BirthdayInput({ value, onChange, required = true, legend, hint }: {
   value: BirthdayParts;
@@ -15,7 +15,7 @@ export function BirthdayInput({ value, onChange, required = true, legend, hint }
   function set(part: keyof BirthdayParts, raw: string, max: number, target: HTMLInputElement) {
     const v = raw.replace(/\D/g, "").slice(0, max);
     onChange({ ...value, [part]: v });
-    if (v.length === max && part !== "year") focusNext(target);
+    if (v.length === max) focusNext(target);
   }
   return (
     <fieldset className="birthday">
@@ -32,12 +32,6 @@ export function BirthdayInput({ value, onChange, required = true, legend, hint }
           <input required={required} inputMode="numeric" autoComplete="bday-month" placeholder="MM" maxLength={2}
                  value={value.month} onChange={(e) => set("month", e.target.value, 2, e.target)} />
         </label>
-        <span aria-hidden="true">/</span>
-        <label>
-          <span className="visually-hidden">Jaar</span>
-          <input required={required} inputMode="numeric" autoComplete="bday-year" placeholder="JJJJ" maxLength={4}
-                 className="year" value={value.year} onChange={(e) => set("year", e.target.value, 4, e.target)} />
-        </label>
       </div>
     </fieldset>
   );
@@ -48,24 +42,26 @@ function focusNext(input: HTMLInputElement) {
   fields[fields.indexOf(input) + 1]?.focus();
 }
 
-/** "JJJJ-MM-DD", of null als de datum niet bestaat of in de toekomst ligt. */
-export function parseBirthday({ day, month, year }: BirthdayParts): string | null {
-  const d = Number(day), m = Number(month), y = Number(year);
-  if (year.length !== 4 || !d || !m || y < 1900) return null;
-  const date = new Date(Date.UTC(y, m - 1, d));
-  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
-  if (date.getTime() > Date.now()) return null;
-  return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+/** De database bewaart geen geboortejaar: 2000 is een vast jaar (schrikkeljaar, dus 29 februari kan). */
+const FIXED_YEAR = 2000;
+
+/** "2000-MM-DD", of null als de dag niet bestaat. */
+export function parseBirthday({ day, month }: BirthdayParts): string | null {
+  const d = Number(day), m = Number(month);
+  if (!d || !m) return null;
+  const date = new Date(Date.UTC(FIXED_YEAR, m - 1, d));
+  if (date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
+  return `${FIXED_YEAR}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
 }
 
 export function splitBirthday(iso: string | null): BirthdayParts {
   if (!iso) return emptyBirthday;
-  const [year, month, day] = iso.split("-");
-  return { day, month, year };
+  const [, month, day] = iso.split("-");
+  return { day, month };
 }
 
 export function formatBirthday(iso: string | null) {
   if (!iso) return "–";
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
+  const [, m, d] = iso.split("-");
+  return `${d}/${m}`;
 }

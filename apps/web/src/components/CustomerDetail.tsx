@@ -208,9 +208,9 @@ function EditForm({ customer, onSaved, onCancel }: { customer: Customer; onSaved
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const hasBirthday = birthday.day || birthday.month || birthday.year;
+    const hasBirthday = birthday.day || birthday.month;
     const iso = hasBirthday ? parseBirthday(birthday) : null;
-    if (hasBirthday && !iso) return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03 1988.");
+    if (hasBirthday && !iso) return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03.");
     setBusy(true);
     setError(null);
     const { error } = await supabase.from("customers").update({

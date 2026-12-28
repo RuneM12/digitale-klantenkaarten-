@@ -373,7 +373,7 @@ function RegisterForm({ slug, merchant, color, onDone }: {
     setError(null);
     const birthday = parseBirthday(birthdayParts);
     if (!birthday) {
-      return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03 1988.");
+      return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03.");
     }
     setBusy(true);
     const { data, error } = await sb.rpc("customer_register", {
