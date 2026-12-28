@@ -393,7 +393,7 @@ function RegisterForm({ slug, merchant, color, onDone }: {
       {(merchant.welcome_gift || merchant.rewards.length > 1) && (
         <ul className="reward-steps">
           {merchant.welcome_gift && (
-            <li><strong>Welkom</strong><span>{merchant.welcome_gift} bij uw eerste aankoop, zodra uw kaart in Wallet staat</span></li>
+            <li><strong>Welkom</strong><span>{merchant.welcome_gift} bij uw eerste aankoop na aanmelding van klantenkaart</span></li>
           )}
           {merchant.rewards.length > 1 && merchant.rewards.map((r) => (
             <li key={r.threshold}><strong>{r.threshold} stempels</strong><span>{r.title}</span></li>
