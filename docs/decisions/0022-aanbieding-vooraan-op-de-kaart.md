@@ -1,4 +1,4 @@
-# 0023 – De volledige aanbieding op de voorkant van de Apple-kaart
+# 0022 – De volledige aanbieding op de voorkant van de Apple-kaart
 
 **Status:** voorgesteld (28 december 2026)
 

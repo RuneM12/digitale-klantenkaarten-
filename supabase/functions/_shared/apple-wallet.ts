@@ -9,7 +9,7 @@
 import forge from "npm:node-forge@1.3.1";
 import { zipSync } from "npm:fflate@0.8.2";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { APP_URL, type Customer, type Merchant, showNumber } from "./google-wallet.ts";
+import { APP_URL, type Customer, type Merchant } from "./google-wallet.ts";
 import { belgianDate, quoteOfTheDay } from "./quotes.ts";
 import { bodyOf, fullDate, shortDate } from "./offer.ts";
 import { howToSave, nextTier, readyText } from "./rewards.ts";
@@ -216,11 +216,6 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
     foregroundColor: textOn(bg),
     labelColor: accent && /^#[0-9a-f]{6}$/i.test(accent) && contrast(accent, bg) > 2.5 ? rgb(accent, "#B8894F") : textOn(bg),
     sharingProhibited: true,
-    // De kassa scant de code of tikt het nummer eronder in. Werkt ook als de iPhone geen internet heeft.
-    ...(c.card_number ? { barcodes: [{
-      format: "PKBarcodeFormatQR", message: c.card_number, messageEncoding: "iso-8859-1",
-      altText: `Klantnummer ${showNumber(c.card_number)}`,
-    }] } : {}),
     ...featuredActions(m),
     storeCard: {
       // Kop: zichtbaar als de kaart tussen andere kaarten in Wallet zit.

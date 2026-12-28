@@ -421,7 +421,5 @@ button.back-button { position: absolute; top: 0.6rem; left: 0.75rem; background:
 .push-preview { display: flex; flex-direction: column; gap: 0.4rem; }
 .push-bubble { display: flex; flex-direction: column; background: #eef0f3; border-radius: 16px; padding: 0.75rem 1rem;
   overflow-wrap: anywhere; }
-.lookup-form { display: flex; gap: 0.5rem; }
-.lookup-form input { flex: 1; min-width: 0; }
-.lookup-form button { flex: none; }
-.code-scanner { display: block; width: 100%; max-width: 420px; margin: 0.75rem auto 0; border-radius: 12px; background: #111827; aspect-ratio: 4 / 3; object-fit: cover; }
+
+label.row.no-wifi { margin-top: 0.6rem; }

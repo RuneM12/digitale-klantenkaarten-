@@ -28,7 +28,7 @@ export async function loadMerchant(admin: SupabaseClient, id: string): Promise<M
 
 export async function loadCustomer(admin: SupabaseClient, id: string): Promise<Customer & { merchant_id: string }> {
   const { data, error } = await admin.from("customers")
-    .select("id, merchant_id, first_name, stamp_balance, reward_credits, welcome_gift, card_number").eq("id", id).single();
+    .select("id, merchant_id, first_name, stamp_balance, reward_credits, welcome_gift").eq("id", id).single();
   if (error) throw new Error("Klant niet gevonden");
   const { data: rewards, error: rewardsError } = await admin.from("customer_rewards").select("title")
     .eq("customer_id", id).is("redeemed_at", null).order("earned_at");

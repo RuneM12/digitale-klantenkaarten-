@@ -13,7 +13,6 @@
     "@fontsource/allura": "^5.3.1",
     "@fontsource/playfair-display": "^5.3.1",
     "@supabase/supabase-js": "^2.120.1",
-    "jsqr": "^1.4.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

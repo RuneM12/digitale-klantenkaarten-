@@ -8,7 +8,7 @@ function check(ok: boolean, what: string) {
 
 const zaak = (branding: Merchant["branding"]): Merchant =>
   ({ id: "m", slug: "test", name: "Testzaak", stamp_goal: 10, near_reward_threshold: 2, branding });
-const customer = { id: "c", first_name: "Sofie", stamp_balance: 3, reward_credits: 0, card_number: "482913" };
+const customer = { id: "c", first_name: "Sofie", stamp_balance: 3, reward_credits: 0 };
 const cfg = { team_id: "AB12CD34EF", pass_type_id: "pass.test" } as AppleConfig;
 const apple = (m: Merchant) =>
   JSON.parse(JSON.stringify(passJson(cfg, m, customer, { customer_id: "c", auth_token: "t", last_message: null, synced_at: null })));
@@ -26,10 +26,4 @@ Deno.test("met website: tegel onder de Apple-kaart en knop op de Google-kaart", 
 Deno.test("zonder website: geen tegel en geen knop", () => {
   check(!("featuredActions" in apple(zaak({}))), "lege tegel");
   check(!("appLinkData" in google(zaak({}))), "lege knop");
-});
-
-Deno.test("klantnummer als code en als leesbare tekst op beide kaarten", () => {
-  const a = apple(zaak({})).barcodes[0], g = google(zaak({})).barcode;
-  check(a.message === "482913" && a.altText === "Klantnummer 482 913", "Apple-code klopt niet");
-  check(g.value === "482913" && g.alternateText === "Klantnummer 482 913", "Google-code klopt niet");
 });
