@@ -5,7 +5,7 @@ import { asAdmin, asCaller, loadMerchant } from "../_shared/admin.ts";
 import { addMessage, APP_URL } from "../_shared/google-wallet.ts";
 import { sendPush } from "../_shared/push.ts";
 import { loadConfig, pushUpdate } from "../_shared/apple-wallet.ts";
-import { endOfDay, offerText, SHOW_DAYS, shortDate, showUntil } from "../_shared/offer.ts";
+import { endOfDay, noticeText, SHOW_DAYS, shortDate, showUntil, withDate } from "../_shared/offer.ts";
 import { belgianDate } from "../_shared/quotes.ts";
 
 Deno.serve(async (req) => {
@@ -33,15 +33,15 @@ Deno.serve(async (req) => {
     const { data: passes } = await admin.from("wallet_passes").select("object_id")
       .eq("merchant_id", merchant.id).eq("platform", "google");
     let wallet = 0;
-    for (const p of passes ?? []) if (await addMessage(p.object_id, msg.title, msg.body, endOfDay(until))) wallet++;
+    for (const p of passes ?? []) if (await addMessage(p.object_id, msg.title, withDate(msg.body, until), endOfDay(until))) wallet++;
 
-    // Apple Wallet: de volledige tekst in de melding, de titel op de voorkant van de kaart.
+    // Apple Wallet: de volledige tekst in de melding en op de voorkant van de kaart (offerStrips).
     // Daarna de iPhones verwittigen.
     const { data: applePasses } = await admin.from("wallet_passes").select("customer_id, last_message")
       .eq("merchant_id", merchant.id).eq("platform", "apple");
     if (applePasses?.length) {
       const now = new Date().toISOString();
-      let text = offerText(msg.title, msg.body);
+      let text = noticeText(msg.title, msg.body, until);
       // Een iPhone meldt enkel wat verandert: dezelfde tekst opnieuw sturen vraagt een verschil.
       if (applePasses.some((p) => p.last_message === text)) text += ` (${shortDate(belgianDate())})`;
       const { error: passError } = await admin.from("wallet_passes")
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
       .eq("merchant_id", merchant.id);
     // Eigen adres per bericht: zo opent een tik de pagina opnieuw, met de aanbieding bovenaan.
     const push = await sendPush(admin, subs ?? [], {
-      title: msg.title, body: msg.body, url: `${APP_URL}/s/${merchant.slug}?bericht=${messageId}`,
+      title: msg.title, body: withDate(msg.body, until), url: `${APP_URL}/s/${merchant.slug}?bericht=${messageId}`,
     });
 
     await admin.from("merchant_messages").update({ sent_wallet: wallet, sent_push: push, sent_at: new Date().toISOString() })

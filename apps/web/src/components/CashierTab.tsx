@@ -280,7 +280,7 @@ function QueueRow({ item, euroPerStamp, rewards, gift, wallets, onApprove, onRej
   );
 }
 
-// Klant zonder gsm bij de hand: opzoeken op naam of e-mail en manueel stempels geven.
+// Klant zonder gsm of zonder internet: opzoeken op naam of e-mail en manueel stempels geven.
 function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
   merchantId: string;
   euroPerStamp: number | null;
@@ -290,6 +290,7 @@ function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
 }) {
   const { rpc } = useStaff();
   const [term, setTerm] = useState("");
+  const [noWifi, setNoWifi] = useState(false);
   const [results, setResults] = useState<FoundCustomer[]>([]);
   const [gifts, setGifts] = useState<Map<string, string>>(new Map());
   const [rewards, setRewards] = useState<Map<string, OpenReward[]>>(new Map());
@@ -322,7 +323,11 @@ function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
   }, [term, search]);
 
   async function award(c: FoundCustomer, given: Award) {
-    const { data, error } = await rpc<AwardResult>("award_stamps", { p_customer_id: c.id, ...awardParams(given) });
+    const { data, error } = await rpc<AwardResult>("award_stamps", {
+      p_customer_id: c.id, ...awardParams(given), ...(noWifi ? { p_no_wifi: true } : {}),
+    });
+    // Geldt voor één klant: daarna weer uit.
+    if (!error) setNoWifi(false);
     onFlash(error || !data ? { kind: "error", text: error ?? "Er liep iets mis." }
                            : { kind: "success", text: resultText(c.first_name, data),
                                gift: gifts.has(c.id) ? { id: c.id, first_name: c.first_name, title: gifts.get(c.id)! } : undefined });
@@ -332,8 +337,12 @@ function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
   return (
     <section className="card">
       <h2>Klant opzoeken</h2>
-      <p className="muted small">Voor een klant die zijn gsm niet bij heeft.</p>
+      <p className="muted small">Voor een klant zonder internet of zonder gsm.</p>
       <input type="search" placeholder="Naam of e-mailadres" value={term} onChange={(e) => setTerm(e.target.value)} />
+      <label className="row no-wifi">
+        <input type="checkbox" checked={noWifi} onChange={(e) => setNoWifi(e.target.checked)} />
+        Klant heeft geen wifi (komt zo in het logboek)
+      </label>
       {results.length > 0 && (
         <ul className="queue">
           {results.map((c) => (
