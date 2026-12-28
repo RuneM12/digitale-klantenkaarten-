@@ -251,7 +251,7 @@ export function BrandingEditor({ merchant, onClose }: Props) {
                 : <span className="wallet-logo placeholder">{merchant.name.slice(0, 1)}</span>}
               <span>{merchant.name}</span>
             </div>
-            <div className="wallet-title">Stempelkaart</div>
+            <div className="wallet-title">Klantenkaart</div>
             <div className="row-between small">
               <span>Stempels<br /><strong>7 / 10</strong></span>
               <span>Beloning tegoed<br /><strong>0</strong></span>

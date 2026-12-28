@@ -195,7 +195,7 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
     key: "online",
     label: "Uw kaart online",
     value: `${APP_URL}/s/${m.slug}`,
-    attributedValue: `<a href="${APP_URL}/s/${m.slug}">Open uw stempelkaart</a>`,
+    attributedValue: `<a href="${APP_URL}/s/${m.slug}">Open uw klantenkaart</a>`,
   });
   if (m.branding.tagline) back.push({ key: "zaak", label: m.name, value: m.branding.tagline });
 
@@ -209,7 +209,7 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
     authenticationToken: p.auth_token,
     webServiceURL: webServiceUrl(),
     organizationName: m.name,
-    description: `Stempelkaart ${m.name}`,
+    description: `Klantenkaart ${m.name}`,
     // Naam van de zaak altijd naast het (kleine) logo.
     logoText: m.name,
     backgroundColor: rgb(bg, "#1B2F5E"),
