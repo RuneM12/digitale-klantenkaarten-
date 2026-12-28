@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { BirthdayInput, emptyBirthday, parseBirthday, type BirthdayParts } from "../components/BirthdayInput";
 import { useParams, useSearchParams } from "react-router-dom";
 import { customerClient as sb, errorText } from "../lib/supabase";
+import { customerRpc } from "../lib/customerRpc";
 import { StampGrid } from "../components/StampGrid";
 import { TextLogo } from "../components/TextLogo";
 import { CustomerLanding } from "../components/CustomerLanding";
@@ -49,7 +50,8 @@ export function CustomerPage() {
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<false | "sending" | "retrying">(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
 
   const openScreen = useCallback((key: ButtonKey | null) => {
@@ -63,9 +65,9 @@ export function CustomerPage() {
   }, [setParams]);
 
   const loadCard = useCallback(async () => {
-    const { data, error } = await sb.rpc("customer_card", { p_slug: slug });
+    const { data, error } = await customerRpc("customer_card", { p_slug: slug });
     if (error) {
-      setNotice({ kind: "error", text: errorText(error) });
+      setNotice({ kind: "error", text: error });
       return null;
     }
     const loaded = data ? { ...(data as Card), open_rewards: data.open_rewards ?? [] } : null;
@@ -76,7 +78,8 @@ export function CustomerPage() {
   // 1. Zaak laden en (anonieme) sessie verzekeren
   useEffect(() => {
     (async () => {
-      const { data: m } = await sb.rpc("public_merchant", { p_slug: slug });
+      const { data: m, error } = await customerRpc("public_merchant", { p_slug: slug });
+      if (error) return setLoadError(error);
       setMerchant(m ? { ...(m as Merchant), rewards: m.rewards ?? [] } : null);
       if (!m) return;
       const { data: s } = await sb.auth.getSession();
@@ -131,14 +134,25 @@ export function CustomerPage() {
   }, [pendingId, loadCard]);
 
   async function onRequest() {
-    setBusy(true);
+    setBusy("sending");
     setNotice(null);
-    const { error } = await sb.rpc("request_stamp", { p_slug: slug });
+    const { error } = await customerRpc("request_stamp", { p_slug: slug }, () => setBusy("retrying"));
+    if (error) {
+      setNotice({ kind: "error", text: error });
+      window.scrollTo(0, 0); // de melding staat bovenaan, de knop onderaan
+    } else await loadCard(); // de knop blijft bezet tot het nummer er staat
     setBusy(false);
-    if (error) return setNotice({ kind: "error", text: errorText(error) });
-    loadCard();
   }
 
+  if (loadError) {
+    return (
+      <main className="card narrow">
+        <h1>Geen verbinding</h1>
+        <p>{loadError}</p>
+        <button className="big" onClick={() => window.location.reload()}>Opnieuw proberen</button>
+      </main>
+    );
+  }
   if (merchant === undefined) return <p className="center muted">Laden…</p>;
   if (merchant === null) {
     return <main className="card narrow"><h1>Zaak niet gevonden</h1><p>Controleer de link of scan het bordje opnieuw.</p></main>;
@@ -218,8 +232,8 @@ export function CustomerPage() {
                 <p className="muted small">Laat deze pagina open staan.</p>
               </section>
             ) : (
-              <button className="big" style={{ background: color }} disabled={busy} onClick={onRequest}>
-                {busy ? "Bezig…" : "Stempel aanvragen"}
+              <button className="big" style={{ background: color }} disabled={busy !== false} onClick={onRequest}>
+                {busy === "retrying" ? "Trage verbinding, nog even…" : busy ? "Bezig…" : "Stempel aanvragen"}
               </button>
             )}
 
