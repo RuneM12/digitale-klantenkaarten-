@@ -41,7 +41,7 @@ select pg_temp.login_als('00000000-0000-0000-0000-0000000014c3');
 select is(public.customer_register('cadeau-slager', 'Lotte', null, '1990-05-01', true) ->> 'welcome_gift', 'Gratis burger',
   'wie zich registreert op de klantenpagina ziet het cadeau meteen');
 reset role;
-select is((select birthday from public.customers where first_name = 'Lotte'), date '2000-05-01', 'het geboortejaar wordt niet bewaard');
+select is((select birthday from public.customers where auth_user_id = '00000000-0000-0000-0000-0000000014c3'), date '2000-05-01', 'het geboortejaar wordt niet bewaard');
 
 select pg_temp.login_als('00000000-0000-0000-0000-0000000014b1');
 select throws_ok($$select public.give_welcome_gift('14000000-0000-0000-0000-0000000000c1')$$, 'P0002', null,
