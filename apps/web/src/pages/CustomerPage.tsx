@@ -50,6 +50,7 @@ export function CustomerPage() {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
+  const [isNew, setIsNew] = useState(false); // net aangemeld: de Wallet-knop staat dan bovenaan
   const [params, setParams] = useSearchParams();
 
   const openScreen = useCallback((key: ButtonKey | null) => {
@@ -171,7 +172,7 @@ export function CustomerPage() {
         {notice && <p className={`notice ${notice.kind}`} role="status">{notice.text}</p>}
 
         {card === undefined && <p className="center muted">Laden…</p>}
-        {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={setCard} />}
+        {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={(c) => { setIsNew(true); setCard(c); }} />}
         {card && (
           <>
             {offer && <OfferCard offer={offer} color={color} />}
@@ -203,6 +204,8 @@ export function CustomerPage() {
               </section>
             )}
 
+            {isNew && <WalletAndNotifications slug={slug} color={color} />}
+
             {card.pending_request_id ? (
               <section className="card center-text">
                 {card.pending_number != null && (
@@ -224,7 +227,7 @@ export function CustomerPage() {
               </button>
             )}
 
-            <WalletAndNotifications slug={slug} color={color} />
+            {!isNew && <WalletAndNotifications slug={slug} color={color} />}
 
             {card.recent_visits.length > 0 && (
               <section className="card">
