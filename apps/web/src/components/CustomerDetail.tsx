@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase, errorText } from "../lib/supabase";
 import { useStaff } from "../lib/staff";
-import { loadGifts, loadRewards, type OpenReward } from "../lib/gift";
+import { loadGifts, loadRewards, loadTiers, type OpenReward, type Tier } from "../lib/gift";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
 import { loadWalletStates, walletText, type WalletStates } from "../lib/walletState";
 import { StampGrid } from "./StampGrid";
@@ -36,6 +36,7 @@ export function CustomerDetail({ merchant, customerId, onClose }: {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [gift, setGift] = useState<string | undefined>();
   const [rewards, setRewards] = useState<OpenReward[]>([]);
+  const [tiers, setTiers] = useState<Tier[]>([]);
   const [wallets, setWallets] = useState<WalletStates | null>(null);
   const [history, setHistory] = useState<LogEntry[]>([]);
   const [flash, setFlash] = useState<Flash>(null);
@@ -57,6 +58,7 @@ export function CustomerDetail({ merchant, customerId, onClose }: {
   }, [customerId, merchant.id, rpc]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { loadTiers(merchant.slug).then(setTiers); }, [merchant.slug]);
 
   if (!customer) return <p className="muted">Laden…</p>;
 
@@ -122,8 +124,14 @@ export function CustomerDetail({ merchant, customerId, onClose }: {
 
         <section className="card">
           <h2>Stempelkaart</h2>
-          <StampGrid balance={customer.stamp_balance} goal={merchant.stamp_goal} color={color} />
+          <StampGrid balance={customer.stamp_balance} goal={merchant.stamp_goal} color={color}
+                     milestones={tiers.map((t) => t.threshold)} />
           <p className="center-text"><strong>{customer.stamp_balance} van {merchant.stamp_goal}</strong> stempels</p>
+          {tiers.length > 0 && (
+            <p className="center-text muted small">
+              {tiers.map((t) => `🎁 ${t.threshold} stempels: ${t.title}`).join(" · ")}
+            </p>
+          )}
           {rewards.map((r) => (
             <div key={r.id} className="reward-box">
               <span>🎁 Tegoed: {r.title}</span>
@@ -171,10 +179,11 @@ function AdjustForm({ customerId, balance, goal, onDone }: {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const { error } = await rpc("adjust_stamps", { p_customer_id: customerId, p_delta: delta, p_reason: reason });
+    const { data, error } = await rpc<{ earned_titles?: string[] }>("adjust_stamps", { p_customer_id: customerId, p_delta: delta, p_reason: reason });
     setBusy(false);
     if (error) return onDone(error, false);
-    onDone(`Correctie bewaard: ${delta > 0 ? "+" : ""}${delta} stempel${Math.abs(delta) > 1 ? "s" : ""}.`, true);
+    const earned = data?.earned_titles?.length ? ` 🎁 Verdiend: ${data.earned_titles.join(" en ")}.` : "";
+    onDone(`Correctie bewaard: ${delta > 0 ? "+" : ""}${delta} stempel${Math.abs(delta) > 1 ? "s" : ""}.${earned}`, true);
     setReason("");
     setDelta(1);
   }
