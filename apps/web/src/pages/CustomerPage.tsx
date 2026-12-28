@@ -199,7 +199,6 @@ export function CustomerPage() {
             <WalletAndNotifications slug={slug} color={color} gift={merchant.welcome_gift || card.welcome_gift ? {
               title: card.welcome_gift ?? merchant.welcome_gift!,
               pending: Boolean(card.welcome_gift),
-              firstPurchase: card.recent_visits.length === 0,
               borderColor: merchant.branding.highlight_color ?? color,
             } : null} />
             {offer && <OfferCard offer={offer} color={color} />}
