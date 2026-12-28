@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
         customer_id: customer.id, last_balance: customer.stamp_balance, last_credits: customer.reward_credits,
       }, { onConflict: "customer_id", ignoreDuplicates: true });
 
-      // Opnieuw laden: de stand kan intussen gewijzigd zijn.
+      // Opnieuw laden: met de eerste kaart kent de database ook het welkomstcadeau toe.
       return json({ url: await saveUrl(merchant, await loadCustomer(admin, customer.id), ORIGIN_RE.test(origin) ? origin : APP_URL) });
     }
 

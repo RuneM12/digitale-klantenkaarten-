@@ -8,7 +8,7 @@ import { CustomerLanding } from "../components/CustomerLanding";
 import { visibleButtons, type ButtonKey, type CustomerPageSettings, type PageBranding } from "../lib/customerPage";
 import { OfferCard } from "../components/OfferCard";
 import type { Offer } from "../lib/offer";
-import { WalletAndNotifications, WalletBenefits } from "../components/WalletAndNotifications";
+import { WalletAndNotifications } from "../components/WalletAndNotifications";
 
 type Merchant = {
   id: string;
@@ -50,7 +50,6 @@ export function CustomerPage() {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
-  const [isNew, setIsNew] = useState(false); // net aangemeld: eerst de Wallet-knop, dan het cadeau
   const [params, setParams] = useSearchParams();
 
   const openScreen = useCallback((key: ButtonKey | null) => {
@@ -167,23 +166,20 @@ export function CustomerPage() {
     return <Shell merchant={merchant} onBack={back}><FeedbackForm slug={slug} color={color} /></Shell>;
   }
 
-  const gift = card?.welcome_gift && (
-    <section className="card reward" style={{ borderColor: merchant.branding.highlight_color ?? color }}>
-      <strong>🎁 {card.welcome_gift}</strong>
-      <p>Uw welkomstcadeau bij uw eerste aankoop. Vraag het aan de kassa.</p>
-    </section>
-  );
-
   return (
     <Shell merchant={merchant} onBack={back}>
         {notice && <p className={`notice ${notice.kind}`} role="status">{notice.text}</p>}
 
         {card === undefined && <p className="center muted">Laden…</p>}
-        {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={(c) => { setIsNew(true); setCard(c); window.scrollTo(0, 0); }} />}
+        {card === null && <RegisterForm slug={slug} merchant={merchant} color={color} onDone={(c) => { setCard(c); window.scrollTo(0, 0); }} />}
         {card && (
           <>
-            {isNew && <WalletAndNotifications slug={slug} color={color} />}
-            {isNew && gift}
+            <WalletAndNotifications slug={slug} color={color} gift={merchant.welcome_gift || card.welcome_gift ? {
+              title: card.welcome_gift ?? merchant.welcome_gift!,
+              pending: Boolean(card.welcome_gift),
+              firstPurchase: card.recent_visits.length === 0,
+              borderColor: merchant.branding.highlight_color ?? color,
+            } : null} />
             {offer && <OfferCard offer={offer} color={color} />}
             <section className="card">
               <h2>Dag {card.first_name}</h2>
@@ -198,8 +194,6 @@ export function CustomerPage() {
                 </p>
               )}
             </section>
-
-            {!isNew && gift}
 
             {card.open_rewards.length > 0 && (
               <section className="card reward" style={{ borderColor: merchant.branding.highlight_color ?? color }}>
@@ -228,8 +222,6 @@ export function CustomerPage() {
                 {busy ? "Bezig…" : "Stempel aanvragen"}
               </button>
             )}
-
-            {!isNew && <WalletAndNotifications slug={slug} color={color} />}
 
             {card.recent_visits.length > 0 && (
               <section className="card">
@@ -390,27 +382,8 @@ function RegisterForm({ slug, merchant, color, onDone }: {
 
   return (
     <section className="card">
-      <h2>Zet uw klantenkaart in de Wallet op uw telefoon</h2>
-      <WalletBenefits />
-      {merchant.welcome_gift && (
-        <div className="welcome-gift" style={{ borderColor: merchant.branding.highlight_color ?? color }}>
-          <strong>🎁 {merchant.welcome_gift}</strong>
-          <span>bij uw eerste aankoop na aanmelding van klantenkaart</span>
-        </div>
-      )}
-      <p className="muted">
-        Spaar stempels bij {merchant.name}{merchant.euro_per_stamp ? `, 1 per €\u00a0${merchant.euro_per_stamp}` : ""}
-        {merchant.reward_title && merchant.rewards.length < 2 ? ` voor ${merchant.reward_title.toLowerCase()}` : ""}.
-      </p>
-      {merchant.rewards.length > 1 && (
-        <ul className="reward-steps">
-          {merchant.rewards.map((r) => (
-            <li key={r.threshold}><strong>{r.threshold} stempels</strong><span>{r.title}</span></li>
-          ))}
-        </ul>
-      )}
-      <h2>Maak eerst uw kaart aan</h2>
-      <p className="muted">Daarna zet u ze met één tik in uw Wallet.</p>
+      <h2>Maak uw klantenkaart aan</h2>
+      <p className="muted">Vul uw gegevens in. U hoeft niets te installeren.</p>
       <form className="stack" onSubmit={onSubmit}>
         <label>
           Voornaam
@@ -431,6 +404,21 @@ function RegisterForm({ slug, merchant, color, onDone }: {
           {busy ? "Bezig…" : "Digitale klantenkaart aanmaken"}
         </button>
       </form>
+      <div className="stamp-info">
+        <h2>Zo spaart u</h2>
+        <p className="muted">
+          {merchant.euro_per_stamp ? `Per €\u00a0${merchant.euro_per_stamp} krijgt u 1 stempel` : "Bij elke aankoop spaart u stempels"}
+          {merchant.reward_title && merchant.rewards.length < 2
+            ? `. Met ${merchant.stamp_goal} stempels krijgt u ${merchant.reward_title.toLowerCase()}` : ""}.
+        </p>
+        {merchant.rewards.length > 1 && (
+          <ul className="reward-steps">
+            {merchant.rewards.map((r) => (
+              <li key={r.threshold}><strong>{r.threshold} stempels</strong><span>{r.title}</span></li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

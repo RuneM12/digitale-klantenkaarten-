@@ -42,7 +42,7 @@ function focusNext(input: HTMLInputElement) {
   fields[fields.indexOf(input) + 1]?.focus();
 }
 
-/** De database bewaart geen geboortejaar: 2000 is een vast jaar (schrikkeljaar, dus 29 februari kan). */
+/** We bewaren geen geboortejaar. De databasekolom is een datum, dus 2000 is een vast jaar zonder betekenis (schrikkeljaar, dus 29 februari kan). */
 const FIXED_YEAR = 2000;
 
 /** "2000-MM-DD", of null als de dag niet bestaat. */
