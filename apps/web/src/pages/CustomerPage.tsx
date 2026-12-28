@@ -404,21 +404,6 @@ function RegisterForm({ slug, merchant, color, onDone }: {
           {busy ? "Bezig…" : "Digitale klantenkaart aanmaken"}
         </button>
       </form>
-      <div className="stamp-info">
-        <h2>Zo spaart u</h2>
-        <p className="muted">
-          {merchant.euro_per_stamp ? `Per €\u00a0${merchant.euro_per_stamp} krijgt u 1 stempel` : "Bij elke aankoop spaart u stempels"}
-          {merchant.reward_title && merchant.rewards.length < 2
-            ? `. Met ${merchant.stamp_goal} stempels krijgt u ${merchant.reward_title.toLowerCase()}` : ""}.
-        </p>
-        {merchant.rewards.length > 1 && (
-          <ul className="reward-steps">
-            {merchant.rewards.map((r) => (
-              <li key={r.threshold}><strong>{r.threshold} stempels</strong><span>{r.title}</span></li>
-            ))}
-          </ul>
-        )}
-      </div>
     </section>
   );
 }

@@ -98,8 +98,6 @@ a.button.secondary { background: #fff; color: #1f2937; border: 1px solid #d1d5db
 .count-details[open] summary { margin-bottom: 0.4rem; }
 .reward-tag { margin-top: 0.35rem; font-size: 0.9rem; color: #92400e; }
 
-.reward-steps { list-style: none; margin: 0 0 1rem; padding: 0; }
-.reward-steps li { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid #e5e7eb; }
 .reward-rows { display: grid; gap: 0.5rem; }
 .reward-rows .row > input:first-child { width: 4.5rem; flex: none; }
 .reward-rows .row > input:nth-child(2) { flex: 1; min-width: 0; }
@@ -281,10 +279,6 @@ button.danger { background: #b91c1c; }
 .wallet-benefits { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
 .wallet-benefits li { padding-left: 1.6rem; position: relative; }
 .wallet-benefits li::before { content: "✓"; position: absolute; left: 0; font-weight: 700; color: #15803d; }
-.stamp-info { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #e5e7eb; }
-.stamp-info h2 { margin-top: 0; }
-.stamp-info .reward-steps { margin-bottom: 0; }
-.stamp-info .reward-steps li:last-child { border-bottom: 0; }
 .sent-title { margin: 1.25rem 0 0.25rem; }
 
 /* Huisstijl */

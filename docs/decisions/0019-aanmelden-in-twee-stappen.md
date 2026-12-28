@@ -8,7 +8,7 @@ Het aanmeldscherm legde stempels, Wallet en het welkomstcadeau tegelijk uit. De 
 
 **Beslissing**
 
-- **Scherm 1:** enkel het formulier, met de uitleg over stempels eronder. Nog niets over Wallet of het cadeau.
+- **Scherm 1:** enkel het formulier. Niets over stempels, Wallet of het cadeau; de stempelkaart zelf legt het sparen uit.
 - **Scherm 2, na het aanmelden:** bovenaan waarom en hoe de kaart in Wallet komt, daaronder het cadeau met de voorwaarde dat de kaart in Wallet staat ([0013](0013-welkomstcadeau-kassa.md)).
 - Scherm 2 blijft bij elk bezoek bovenaan staan tot de kaart in Wallet staat ([0017](0017-kaart-al-in-wallet.md)). Daarna toont de Wallet-kaart het cadeau.
 - Webmeldingen bieden we enkel nog aan waar Wallet niet kan. Een browser kan ze blokkeren, en de Wallet-kaart geeft zelf meldingen.
