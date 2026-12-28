@@ -59,3 +59,17 @@ Deno.test("Apple-kaart: staat de aanbieding op de afbeelding, dan blijft de belo
   check(c.auxiliaryFields[0].value === "Gratis brood", "beloning verdwenen");
   check(c.backFields[0].value === "Kerstbrood: nu", "tekst niet op de achterkant");
 });
+
+Deno.test("Apple-kaart: tegel naar de klantenpagina zolang de aanbieding loopt", () => {
+  const tiles = (until: string) => {
+    const pass = passJson(cfg, { ...merchant, branding: { website_url: "https://zaak.be/" } }, customer, {
+      customer_id: "c", auth_token: "t", last_message: null, synced_at: null,
+      offer_title: "Kerstbrood", offer_text: "Kerstbrood: Vanaf vrijdag.", offer_until: until,
+    });
+    return ((pass as { featuredActions?: { type: string; url: string }[] }).featuredActions ?? []);
+  };
+  const open = tiles("2999-01-01");
+  check(open.map((t) => t.type).join() === "viewOffersRewards,shop", "aanbieding eerst, dan website");
+  check(open[0].url.endsWith("/s/test"), "naar de klantenpagina");
+  check(tiles("2000-01-01").map((t) => t.type).join() === "shop", "voorbij: enkel de website");
+});
