@@ -185,7 +185,7 @@ export function BrandingEditor({ merchant, onClose }: Props) {
           <fieldset className="stack">
             <legend>Beloningen</legend>
             <label>
-              Welkomstcadeau <span className="muted small">(optioneel, één keer bij de eerste aankoop met een Wallet-kaart)</span>
+              Welkomstcadeau <span className="muted small">(optioneel, één keer bij de eerste aankoop na het aanmelden)</span>
               <input maxLength={80} value={gift} placeholder="bv. 1 gratis koffie" onChange={(e) => setGift(e.target.value)} />
             </label>
             <label>

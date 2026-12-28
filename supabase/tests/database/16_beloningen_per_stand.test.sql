@@ -57,7 +57,8 @@ select is(public.public_merchant('stand-slager') -> 'rewards',
   '[{"threshold": 5, "title": "5 % korting"}, {"threshold": 10, "title": "10 % korting"}]'::jsonb, 'klantenpagina kent beide beloningen');
 select is(public.public_merchant('stand-slager') ->> 'reward_title', '10 % korting', 'hoofdbeloning is die van de volle kaart');
 
--- Welkomstcadeau
+-- Welkomstcadeau (Sofie bestond al vóór het cadeau ingesteld werd; toekennen bij aanmelding: zie test 14)
+update public.customers set welcome_gift = 'Gratis burger' where id = '16000000-0000-0000-0000-0000000000c1';
 insert into public.wallet_passes (customer_id, merchant_id, platform, object_id) values
   ('16000000-0000-0000-0000-0000000000c1', '16000000-0000-0000-0000-00000000000a', 'google', 'g16');
 select pg_temp.login_als('00000000-0000-0000-0000-0000000016c1');

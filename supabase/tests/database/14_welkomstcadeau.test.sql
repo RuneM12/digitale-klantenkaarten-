@@ -1,13 +1,14 @@
--- Test: een nieuwe klant met een Wallet-kaart heeft één welkomstcadeau tegoed, enkel af te vinken door de eigen zaak.
+-- Test: een nieuwe klant heeft vanaf zijn aanmelding één welkomstcadeau tegoed, enkel af te vinken door de eigen zaak.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(14);
+select plan(15);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000014a1', 'eigenaar-14a@test.be'),
-  ('00000000-0000-0000-0000-0000000014b1', 'eigenaar-14b@test.be');
+  ('00000000-0000-0000-0000-0000000014b1', 'eigenaar-14b@test.be'),
+  ('00000000-0000-0000-0000-0000000014c3', 'klant-14@test.be');
 insert into public.merchants (id, slug, name, welcome_gift) values
   ('14000000-0000-0000-0000-00000000000a', 'cadeau-slager', 'Cadeauslager', 'Gratis burger'),
   ('14000000-0000-0000-0000-00000000000b', 'geen-cadeau', 'Geen cadeau', null);
@@ -29,12 +30,17 @@ $$;
 create or replace function pg_temp.cadeau(p_id uuid) returns text language sql as
   'select welcome_gift from public.customers where id = p_id';
 
-select is(pg_temp.cadeau('14000000-0000-0000-0000-0000000000c1'), null, 'zonder Wallet-kaart geen cadeau');
+select is(pg_temp.cadeau('14000000-0000-0000-0000-0000000000c1'), 'Gratis burger', 'cadeau tegoed meteen na het aanmelden, zonder Wallet-kaart');
 insert into public.wallet_passes (customer_id, merchant_id, platform, object_id) values
   ('14000000-0000-0000-0000-0000000000c1', '14000000-0000-0000-0000-00000000000a', 'google', 'g1'),
   ('14000000-0000-0000-0000-0000000000c2', '14000000-0000-0000-0000-00000000000b', 'google', 'g2');
-select is(pg_temp.cadeau('14000000-0000-0000-0000-0000000000c1'), 'Gratis burger', 'cadeau tegoed na de eerste kaart');
+select is(pg_temp.cadeau('14000000-0000-0000-0000-0000000000c1'), 'Gratis burger', 'een Wallet-kaart verandert niets aan het tegoed');
 select is(pg_temp.cadeau('14000000-0000-0000-0000-0000000000c2'), null, 'zaak zonder cadeau geeft er geen');
+
+select pg_temp.login_als('00000000-0000-0000-0000-0000000014c3');
+select is(public.customer_register('cadeau-slager', 'Lotte', null, '1990-05-01', true) ->> 'welcome_gift', 'Gratis burger',
+  'wie zich registreert op de klantenpagina ziet het cadeau meteen');
+reset role;
 
 select pg_temp.login_als('00000000-0000-0000-0000-0000000014b1');
 select throws_ok($$select public.give_welcome_gift('14000000-0000-0000-0000-0000000000c1')$$, 'P0002', null,
@@ -53,7 +59,7 @@ reset role;
 
 insert into public.wallet_passes (customer_id, merchant_id, platform, object_id) values
   ('14000000-0000-0000-0000-0000000000c1', '14000000-0000-0000-0000-00000000000a', 'apple', 'a1');
-select is(pg_temp.cadeau('14000000-0000-0000-0000-0000000000c1'), null, 'tweede kaart geeft geen tweede cadeau');
+select is(pg_temp.cadeau('14000000-0000-0000-0000-0000000000c1'), null, 'nieuwe Wallet-kaart geeft geen tweede cadeau');
 
 -- Met medewerkers aan: pincode verplicht
 update public.merchants set staff_mode = true where id = '14000000-0000-0000-0000-00000000000a';
