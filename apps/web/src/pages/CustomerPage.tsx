@@ -389,6 +389,15 @@ function RegisterForm({ slug, merchant, color, onDone }: {
       return setError("Vul een geldige verjaardag in, bijvoorbeeld 14 03.");
     }
     setBusy(true);
+    // Sessie verdwenen terwijl het formulier openstond? Dan eerst een nieuwe, anders weigert de database.
+    const { data: s } = await sb.auth.getSession();
+    if (!s.session) {
+      const { error } = await sb.auth.signInAnonymously();
+      if (error) {
+        setBusy(false);
+        return setError("Kon geen verbinding maken. Probeer het zo meteen opnieuw.");
+      }
+    }
     const { data, error } = await sb.rpc("customer_register", {
       p_slug: slug,
       p_first_name: firstName,

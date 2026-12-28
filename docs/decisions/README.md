@@ -26,3 +26,4 @@ Elke beslissing krijgt een kort bestand: wat we kozen, waarom, en wat het altern
 | [0021](0021-haperende-verbinding.md) | Klantenpagina probeert zelf opnieuw bij een haperende verbinding | voorgesteld |
 | [0022](0022-aanbieding-vooraan-op-de-kaart.md) | De volledige aanbieding op de voorkant van de Apple-kaart | voorgesteld |
 | [0023](0023-klant-geen-wifi.md) | Stempel zonder internet: de kassa geeft hem, met "klant geen wifi" | voorgesteld |
+| [0024](0024-sessie-verdwenen.md) | Klantenpagina overleeft een verdwenen sessie | voorgesteld |
