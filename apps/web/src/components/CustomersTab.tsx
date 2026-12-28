@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
+import { loadWalletStates, type WalletStates } from "../lib/walletState";
+import { WalletPill } from "./WalletPill";
 import { CustomerDetail } from "./CustomerDetail";
 
 export type CustomerRow = {
@@ -20,6 +22,7 @@ type Sort = "recent" | "name" | "stamps" | "birthday";
 // Klantenoverzicht. Tik op een klant om de fiche te openen.
 export function CustomersTab({ merchant }: { merchant: MerchantInfo }) {
   const [customers, setCustomers] = useState<CustomerRow[] | null>(null);
+  const [wallets, setWallets] = useState<WalletStates | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [term, setTerm] = useState("");
   const [sort, setSort] = useState<Sort>("recent");
@@ -32,6 +35,7 @@ export function CustomersTab({ merchant }: { merchant: MerchantInfo }) {
       .order("last_visit_at", { ascending: false, nullsFirst: false })
       .limit(1000)
       .then(({ data }) => setCustomers((data ?? []) as CustomerRow[]));
+    loadWalletStates(merchant.id).then(setWallets);
   }, [merchant.id]);
 
   useEffect(load, [load]);
@@ -110,6 +114,7 @@ export function CustomersTab({ merchant }: { merchant: MerchantInfo }) {
                   <span className="customer-name">
                     <strong>{c.first_name} {c.last_name ?? ""}</strong>
                     {daysUntilBirthday(c.birthday) <= 7 && <span className="pill">🎂 binnenkort jarig</span>}
+                    <WalletPill states={wallets} customerId={c.id} />
                     <span className="muted small">{c.email ?? "geen e-mail"}</span>
                   </span>
                   <span className="customer-stats">

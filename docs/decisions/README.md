@@ -21,3 +21,4 @@ Elke beslissing krijgt een kort bestand: wat we kozen, waarom, en wat het altern
 | [0017](0017-kaart-al-in-wallet.md) | Walletknop verbergen als de kaart al in Wallet staat | voorgesteld |
 | [0018](0018-bijna-beloning-na-24u.md) | "Bijna aan uw beloning" pas 24 uur na de laatste stempel | voorgesteld |
 | [0019](0019-aanmelden-in-twee-stappen.md) | Aanmelden in twee stappen: eerst gegevens, dan Wallet met cadeau | voorgesteld |
+| [0020](0020-meldingen-kassa.md) | Meldingen in de kassa en Wallet-stand per klant | voorgesteld |

@@ -51,7 +51,10 @@ Deno.serve(async (req) => {
     if (body.action === "google-saved") {
       const { data: info, error } = await asCaller(req).rpc("customer_wallet_info", { p_slug: body.slug ?? "" });
       if (error) return json({ error: error.message }, 403);
-      return json({ saved: await isSaved(await loadCustomer(admin, info.customer_id)) });
+      const saved = await isSaved(await loadCustomer(admin, info.customer_id));
+      // Bewaren, zodat ook de kassa het ziet.
+      await admin.from("wallet_passes").update({ saved }).eq("customer_id", info.customer_id).eq("platform", "google");
+      return json({ saved });
     }
 
     if (body.action === "admin-sync-class") {
