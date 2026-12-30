@@ -211,6 +211,7 @@ button.danger { background: #b91c1c; }
 .log-kind.visit { background: #dcfce7; color: #14532d; }
 .log-kind.adjustment { background: #fef3c7; color: #92400e; }
 .log-kind.redemption { background: #e0f2fe; color: #0c4a6e; }
+.log-kind.gift { background: #fce7f3; color: #831843; }
 .log-kind.rejected { background: #fee2e2; color: #7f1d1d; }
 @media (max-width: 560px) {
   .log-item { grid-template-columns: 1fr auto; }

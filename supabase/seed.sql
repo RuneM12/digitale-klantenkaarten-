@@ -33,13 +33,13 @@ insert into public.platform_admins (user_id) values ('a0000000-0000-4000-8000-00
 
 -- ---------------------------------------------------------------------
 -- Demozaak: Rune The Baker (fictief)
--- Zuurdesembrood in 5 smaken. Stempelkaart van 10, welkomststempel 1,
--- 1 stempel per brood, 10 stempels = 1 gratis brood naar keuze.
+-- Zuurdesembrood in 5 smaken. Stempelkaart van 6, welkomststempel 1,
+-- 1 stempel per brood, 6 stempels = 1 gratis brood naar keuze.
 -- ---------------------------------------------------------------------
 insert into public.merchants (
   id, slug, name, loyalty_mode, stamp_goal, welcome_stamps, staff_mode, branding, is_demo
 ) values (
-  'b0000000-0000-4000-8000-000000000001', 'rune-the-baker', 'Rune The Baker', 'stamps', 10, 1, false,
+  'b0000000-0000-4000-8000-000000000001', 'rune-the-baker', 'Rune The Baker', 'stamps', 6, 1, false,
   jsonb_build_object(
     'primary_color',    '#1B2F5E',   -- donkerblauw: logo, knoppen, stempels
     'highlight_color',  '#B8894F',   -- goudbruin accent
@@ -57,13 +57,13 @@ insert into public.merchant_members (merchant_id, user_id, role)
 values ('b0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002', 'owner');
 
 insert into public.rewards (merchant_id, kind, threshold, title, description) values
-  ('b0000000-0000-4000-8000-000000000001', 'stamps', 10, '1 gratis zuurdesembrood naar keuze',
-   'Bij 10 stempels krijgt u een brood naar keuze. Uw kaart begint daarna opnieuw; extra stempels tellen mee.');
+  ('b0000000-0000-4000-8000-000000000001', 'stamps', 6, '1 gratis zuurdesembrood naar keuze',
+   'Bij 6 stempels krijgt u een brood naar keuze. Uw kaart begint daarna opnieuw; extra stempels tellen mee.');
 
 -- Een handvol verzonnen klanten (de volledige demoset van ±40 klanten volgt in stap 6)
 insert into public.customers (merchant_id, first_name, last_name, email, birthday, stamp_balance, tags, last_visit_at) values
-  ('b0000000-0000-4000-8000-000000000001', 'Sofie',  'Peeters',   'sofie.peeters@voorbeeld.test',  '1988-03-14', 8, '{vaste klant}', now() - interval '2 days'),
+  ('b0000000-0000-4000-8000-000000000001', 'Sofie',  'Peeters',   'sofie.peeters@voorbeeld.test',  '1988-03-14', 4, '{vaste klant}', now() - interval '2 days'),
   ('b0000000-0000-4000-8000-000000000001', 'Jonas',  'Claes',     'jonas.claes@voorbeeld.test',    '1975-12-29', 3, '{}',            now() - interval '9 days'),
   ('b0000000-0000-4000-8000-000000000001', 'Lotte',  'Wouters',   'lotte.wouters@voorbeeld.test',  '1995-07-02', 1, '{nieuw}',       now() - interval '1 day'),
-  ('b0000000-0000-4000-8000-000000000001', 'Marc',   'Janssens',  null,                            null,         5, '{}',            now() - interval '34 days'),
-  ('b0000000-0000-4000-8000-000000000001', 'Elise',  'Maes',      'elise.maes@voorbeeld.test',     '2001-12-21', 9, '{vaste klant}', now() - interval '5 days');
+  ('b0000000-0000-4000-8000-000000000001', 'Marc',   'Janssens',  null,                            null,         2, '{}',            now() - interval '34 days'),
+  ('b0000000-0000-4000-8000-000000000001', 'Elise',  'Maes',      'elise.maes@voorbeeld.test',     '2001-12-21', 5, '{vaste klant}', now() - interval '5 days');

@@ -10,6 +10,16 @@ export function nextTier(m: Merchant, balance: number): Tier {
   return (m.tiers ?? []).find((t) => t.threshold > balance) ?? { threshold: m.stamp_goal, title: "uw beloning" };
 }
 
+/**
+ * Hoeveel stempels nog, en waarvoor: "Nog 3 stempels voor een gratis zuurdesembrood" (zie 0027).
+ * Dezelfde regel staat in apps/web/src/lib/toGo.ts.
+ */
+export function toGoText(count: number, title: string): string {
+  const free = title.match(/^(1 |een )?gratis (.+?)(?: naar keuze)?$/i);
+  const goal = free ? `voor ${free[1] ? "een" : "uw"} gratis ${free[2]}` : `tot ${title.replace(/^Uw /, "uw ")}`;
+  return `Nog ${stamps(count)} ${goal}`;
+}
+
 /** Wat de klant nu aan de kassa kan krijgen, bv. "Gratis entrecôte burger + 5 % korting". Null als er niets klaarstaat. */
 export function readyText(c: Customer): string | null {
   const counts = new Map<string, number>();
@@ -35,7 +45,8 @@ type Message = { title: string; body: string };
 
 /**
  * Wat er nu gemeld wordt, en wanneer "bijna aan uw beloning" mag vertrekken (null = niet ingepland).
- * Een nieuwe beloning wordt meteen gemeld.
+ * Nieuwe stempels geven meteen één melding, hoeveel het er ook zijn. Verdient de klant er een
+ * beloning mee, dan gaat die ene melding over de beloning.
  */
 export function syncPlan(
   m: Merchant, c: Customer, last: NotifyState, now: Date,
@@ -43,6 +54,15 @@ export function syncPlan(
   const earned = c.reward_credits - last.last_credits;
   if (earned > 0) {
     const titles = (c.rewards ?? []).slice(-earned);
+    // Enkel cadeaus van de zaak zelf: die zijn gekregen, niet verdiend.
+    const gifts = c.gifts?.slice(-earned) ?? [];
+    if (titles.length && gifts.length === titles.length && gifts.every(Boolean)) {
+      return {
+        message: { title: `Een cadeau voor u, ${c.first_name}!`, body: `${titles.join(" en ")} van ${m.name}. Toon uw kaart aan de kassa.` },
+        // Een cadeau verandert niets aan de stempels: een geplande "bijna" blijft staan.
+        near_due_at: c.stamp_balance === last.last_balance ? last.near_due_at : null,
+      };
+    }
     return {
       message: {
         title: `Gefeliciteerd, ${c.first_name}!`,
@@ -55,20 +75,23 @@ export function syncPlan(
   }
 
   const next = nextTier(m, c.stamp_balance);
+  const added = c.stamp_balance - last.last_balance;
+  const toGo = `${toGoText(next.threshold - c.stamp_balance, next.title)}.`;
+  const message = added > 0 ? { title: `${stamps(added)} erbij!`, body: toGo } : null;
   const from = next.threshold - m.near_reward_threshold;
-  if (m.near_reward_threshold <= 0 || c.stamp_balance < from) return { message: null, near_due_at: null };
+  if (m.near_reward_threshold <= 0 || c.stamp_balance < from) return { message, near_due_at: null };
 
-  if (c.stamp_balance > last.last_balance) {
+  if (added > 0) {
     // Al gemeld voor deze beloning? Dan niet opnieuw. Nog aan het wachten? Dan telt de nieuwste stempel.
     const wasNear = last.last_balance >= from;
-    if (wasNear && !last.near_due_at) return { message: null, near_due_at: null };
-    return { message: null, near_due_at: new Date(now.getTime() + NEAR_DELAY_MS).toISOString() };
+    if (wasNear && !last.near_due_at) return { message, near_due_at: null };
+    return { message, near_due_at: new Date(now.getTime() + NEAR_DELAY_MS).toISOString() };
   }
 
   // Geen nieuwe stempel (bv. een cadeau ingewisseld, of de geplande ronde): de planning blijft staan.
   if (!last.near_due_at || new Date(last.near_due_at) > now) return { message: null, near_due_at: last.near_due_at };
   return {
-    message: { title: "Bijna aan uw beloning", body: `Nog ${stamps(next.threshold - c.stamp_balance)} tot ${next.title} bij ${m.name}.` },
+    message: { title: "Bijna aan uw beloning", body: toGo },
     near_due_at: null,
   };
 }

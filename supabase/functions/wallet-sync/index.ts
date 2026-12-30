@@ -1,5 +1,6 @@
 // Wordt door de database aangeroepen (trigger) als het saldo van een klant verandert.
-// Werkt de Google Wallet-kaart bij en stuurt meteen een melding bij een nieuwe beloning.
+// Werkt de Wallet-kaart bij en stuurt meteen één melding bij nieuwe stempels of een nieuwe beloning,
+// ook als er meerdere stempels tegelijk bijkomen (zie 0027).
 // "Bijna aan uw beloning" vertrekt pas 24 uur na de laatste stempel: de database roept deze
 // functie dan opnieuw aan (private.queue_near_rewards, zie 0018).
 //
@@ -22,59 +23,74 @@ Deno.serve(async (req) => {
 
   const admin = asAdmin();
   try {
-    const customer = await loadCustomer(admin, customerId);
-    const merchant = await loadMerchant(admin, customer.merchant_id);
-
-    // 1. Kaart bijwerken
-    const { data: pass } = await admin.from("wallet_passes").select("object_id")
-      .eq("customer_id", customerId).eq("platform", "google").maybeSingle();
-    let onCard = false;
-    if (pass) {
-      onCard = await updateObject(merchant, customer);
-      await admin.from("wallet_passes").update({
-        last_balance: customer.stamp_balance, last_credits: customer.reward_credits,
-        synced_at: new Date().toISOString(),
-      }).eq("customer_id", customerId).eq("platform", "google");
+    // Twee wijzigingen vlak na elkaar: wie de stand als eerste bijwerkt, meldt. De andere kijkt opnieuw.
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const result = await sync(admin, customerId);
+      if (result) return json(result);
     }
-
-    // 1b. Apple Wallet-kaart: markeren als gewijzigd (de iPhone haalt ze opnieuw op)
-    const { data: applePass } = await admin.from("wallet_passes").select("customer_id")
-      .eq("customer_id", customerId).eq("platform", "apple").maybeSingle();
-    const appleUpdate = async (message?: string) => {
-      if (!applePass) return 0;
-      await admin.from("wallet_passes").update({
-        last_balance: customer.stamp_balance, last_credits: customer.reward_credits, synced_at: new Date().toISOString(),
-        ...(message ? { last_message: message, last_message_at: new Date().toISOString() } : {}),
-      }).eq("customer_id", customerId).eq("platform", "apple");
-      return pushUpdate(admin, await loadConfig(admin), customerId);
-    };
-
-    // 2. Is er iets nieuws om te melden?
-    const { data: state } = await admin.from("customer_notify_state").select("last_balance, last_credits, near_due_at")
-      .eq("customer_id", customerId).maybeSingle();
-    const plan = state ? syncPlan(merchant, customer, state, new Date()) : { message: null, near_due_at: null };
-    let message = plan.message;
-    if (message && state?.near_due_at && customer.reward_credits <= state.last_credits) {
-      // Geplande melding: wie ze eerst van de planning haalt, verstuurt ze. Zo vertrekt ze nooit twee keer.
-      const { data: claimed } = await admin.from("customer_notify_state").update({ near_due_at: null })
-        .eq("customer_id", customerId).eq("near_due_at", state.near_due_at).select("customer_id");
-      if (!claimed?.length) message = null;
-    }
-    const { error: stateError } = await admin.from("customer_notify_state").upsert({
-      customer_id: customerId, last_balance: customer.stamp_balance, last_credits: customer.reward_credits,
-      near_due_at: plan.near_due_at, updated_at: new Date().toISOString(),
-    }, { onConflict: "customer_id" });
-    if (stateError) throw stateError;
-    if (!message) return json({ ok: true, card: onCard, apple: await appleUpdate(), notified: false });
-
-    if (onCard && pass) await addMessage(pass.object_id, message.title, message.body);
-    const apple = await appleUpdate(`${message.title} ${message.body}`);
-    const { data: subs } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth")
-      .eq("customer_id", customerId);
-    const pushed = await sendPush(admin, subs ?? [], { ...message, url: `${APP_URL}/s/${merchant.slug}` });
-    return json({ ok: true, card: onCard, apple, notified: true, pushed });
+    throw new Error("stand blijft veranderen");
   } catch (e) {
     console.error(e);
     return json({ error: "sync mislukt" }, 500);
   }
 });
+
+/** Null als een andere aanroep intussen de stand bijwerkte. */
+async function sync(admin: ReturnType<typeof asAdmin>, customerId: string) {
+  const customer = await loadCustomer(admin, customerId);
+  const merchant = await loadMerchant(admin, customer.merchant_id);
+
+  // 1. Kaart bijwerken
+  const { data: pass } = await admin.from("wallet_passes").select("object_id")
+    .eq("customer_id", customerId).eq("platform", "google").maybeSingle();
+  let onCard = false;
+  if (pass) {
+    onCard = await updateObject(merchant, customer);
+    await admin.from("wallet_passes").update({
+      last_balance: customer.stamp_balance, last_credits: customer.reward_credits,
+      synced_at: new Date().toISOString(),
+    }).eq("customer_id", customerId).eq("platform", "google");
+  }
+
+  // 1b. Apple Wallet-kaart: markeren als gewijzigd (de iPhone haalt ze opnieuw op)
+  const { data: applePass } = await admin.from("wallet_passes").select("customer_id")
+    .eq("customer_id", customerId).eq("platform", "apple").maybeSingle();
+  const appleUpdate = async (message?: string) => {
+    if (!applePass) return 0;
+    await admin.from("wallet_passes").update({
+      last_balance: customer.stamp_balance, last_credits: customer.reward_credits, synced_at: new Date().toISOString(),
+      ...(message ? { last_message: message, last_message_at: new Date().toISOString() } : {}),
+    }).eq("customer_id", customerId).eq("platform", "apple");
+    return pushUpdate(admin, await loadConfig(admin), customerId);
+  };
+
+  // 2. Is er iets nieuws om te melden?
+  const { data: state } = await admin.from("customer_notify_state").select("last_balance, last_credits, near_due_at")
+    .eq("customer_id", customerId).maybeSingle();
+  const plan = state ? syncPlan(merchant, customer, state, new Date()) : { message: null, near_due_at: null };
+  const next = {
+    last_balance: customer.stamp_balance, last_credits: customer.reward_credits,
+    near_due_at: plan.near_due_at, updated_at: new Date().toISOString(),
+  };
+  if (state) {
+    // Enkel bijwerken als de stand nog dezelfde is als hierboven gelezen: zo vertrekt een melding nooit twee keer.
+    const claim = admin.from("customer_notify_state").update(next).eq("customer_id", customerId)
+      .eq("last_balance", state.last_balance).eq("last_credits", state.last_credits);
+    const { data: claimed, error } = await (state.near_due_at ? claim.eq("near_due_at", state.near_due_at) : claim.is("near_due_at", null))
+      .select("customer_id");
+    if (error) throw error;
+    if (!claimed.length) return null;
+  } else {
+    const { error } = await admin.from("customer_notify_state").upsert({ customer_id: customerId, ...next }, { onConflict: "customer_id" });
+    if (error) throw error;
+  }
+  const message = plan.message;
+  if (!message) return { ok: true, card: onCard, apple: await appleUpdate(), notified: false };
+
+  if (onCard && pass) await addMessage(pass.object_id, message.title, message.body);
+  const apple = await appleUpdate(`${message.title} ${message.body}`);
+  const { data: subs } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth")
+    .eq("customer_id", customerId);
+  const pushed = await sendPush(admin, subs ?? [], { ...message, url: `${APP_URL}/s/${merchant.slug}` });
+  return { ok: true, card: onCard, apple, notified: true, pushed };
+}

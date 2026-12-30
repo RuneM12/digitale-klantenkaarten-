@@ -30,8 +30,8 @@ export async function loadCustomer(admin: SupabaseClient, id: string): Promise<C
   const { data, error } = await admin.from("customers")
     .select("id, merchant_id, first_name, stamp_balance, reward_credits, welcome_gift").eq("id", id).single();
   if (error) throw new Error("Klant niet gevonden");
-  const { data: rewards, error: rewardsError } = await admin.from("customer_rewards").select("title")
+  const { data: rewards, error: rewardsError } = await admin.from("customer_rewards").select("title, threshold")
     .eq("customer_id", id).is("redeemed_at", null).order("earned_at");
   if (rewardsError) throw rewardsError;
-  return { ...data, rewards: rewards.map((r) => r.title) } as Customer & { merchant_id: string };
+  return { ...data, rewards: rewards.map((r) => r.title), gifts: rewards.map((r) => r.threshold === null) } as Customer & { merchant_id: string };
 }

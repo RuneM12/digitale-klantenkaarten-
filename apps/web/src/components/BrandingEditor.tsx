@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { errorText, supabase } from "../lib/supabase";
 import { syncWalletCards, uploadLogo } from "../lib/brandingAdmin";
+import { toGoText } from "../lib/toGo";
 import { StampIconPicker } from "./StampIconPicker";
 import { TextLogo, type LogoText } from "./TextLogo";
 
@@ -32,7 +33,6 @@ type Props = {
 export function BrandingEditor({ merchant, onClose }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [b, setB] = useState<Branding>({});
-  const [goal, setGoal] = useState(10);
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [euro, setEuro] = useState("");
   const [gift, setGift] = useState("");
@@ -47,13 +47,14 @@ export function BrandingEditor({ merchant, onClose }: Props) {
       const full = String(data?.stamp_goal ?? 10);
       const tiers = ((data?.rewards ?? []) as { threshold: number; title: string }[])
         .map((r) => ({ threshold: String(r.threshold), title: r.title }));
-      setGoal(Number(full));
       setRewards(tiers.length ? tiers : [{ threshold: full, title: "" }]);
       setGift(data?.welcome_gift ?? "");
       setEuro(String(data?.euro_per_stamp ?? ""));
       setLoaded(true);
     });
   }, [merchant.slug]);
+
+  const goal = Number(rewards.at(-1)?.threshold) || 0; // de laatste beloning hoort bij de volle kaart
 
   const set = <K extends keyof Branding>(k: K, v: Branding[K]) => setB((old) => ({ ...old, [k]: v }));
   const setLogoText = (k: "title" | "subtitle", v: string) =>
@@ -73,9 +74,12 @@ export function BrandingEditor({ merchant, onClose }: Props) {
 
   async function onSave(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
     setInfo(null);
+    if (rewards.slice(0, -1).some((r) => Number(r.threshold) >= goal)) {
+      return setError(`Een tussentijdse beloning moet onder de volle kaart (${goal} stempels) liggen.`);
+    }
+    setBusy(true);
     const { error: saveError } = await supabase.rpc("admin_set_branding", {
       p_merchant_id: merchant.id, p_branding: b,
     });
@@ -101,9 +105,11 @@ export function BrandingEditor({ merchant, onClose }: Props) {
   const primary = b.primary_color ?? "#334155";
   const accent = b.accent_color ?? "#f1f5f9";
   const highlight = b.highlight_color ?? primary;
-  // Voorbeeldkaart met 7 van de 10 stempels
-  const next = rewards.find((r) => Number(r.threshold) > 7);
-  const previewNext = { threshold: Number(next?.threshold ?? 10), title: next?.title || "uw beloning" };
+  // Voorbeeldkaart, voor zowat twee derde vol
+  const shown = Math.min(Math.max(goal, 1), 30);
+  const have = Math.floor(shown * 0.7);
+  const next = rewards.find((r) => Number(r.threshold) > have);
+  const previewNext = { threshold: Number(next?.threshold ?? shown), title: next?.title || "uw beloning" };
 
   return (
     <section className="card branding-editor">
@@ -203,13 +209,13 @@ export function BrandingEditor({ merchant, onClose }: Props) {
                      onChange={(e) => setEuro(e.target.value.replace(/\D/g, ""))} />
             </label>
             <div className="reward-rows">
-              <span className="muted small">Aantal stempels en beloning. Bij {goal} stempels is de kaart vol en begint ze opnieuw.</span>
+              <span className="muted small">Aantal stempels en beloning. Het laatste aantal is de volle kaart (1 tot 30 stempels), daarna begint ze opnieuw.</span>
               {rewards.map((r, i) => {
                 const last = i === rewards.length - 1;
                 const change = (v: Partial<Reward>) => setRewards(rewards.map((x, j) => (j === i ? { ...x, ...v } : x)));
                 return (
                   <div key={i} className="row">
-                    <input aria-label="Aantal stempels" inputMode="numeric" required disabled={last} value={r.threshold}
+                    <input aria-label="Aantal stempels" inputMode="numeric" required value={r.threshold}
                            onChange={(e) => change({ threshold: e.target.value.replace(/\D/g, "") })} />
                     <input aria-label="Beloning" required minLength={2} maxLength={80} value={r.title}
                            placeholder="bv. 1 gratis brood naar keuze" onChange={(e) => change({ title: e.target.value })} />
@@ -240,14 +246,14 @@ export function BrandingEditor({ merchant, onClose }: Props) {
             <div className="preview-card">
               <strong>Dag Sofie</strong>
               <div className="stamps">
-                {Array.from({ length: 10 }, (_, i) => (
-                  <span key={i} className={i < 7 ? "stamp filled" : "stamp"}
-                        style={i < 7 ? { background: primary, borderColor: primary } : { borderColor: primary, color: primary }}>
-                    {i < 7 ? "✓" : i + 1}
+                {Array.from({ length: shown }, (_, i) => (
+                  <span key={i} className={i < have ? "stamp filled" : "stamp"}
+                        style={i < have ? { background: primary, borderColor: primary } : { borderColor: primary, color: primary }}>
+                    {i < have ? "✓" : i + 1}
                   </span>
                 ))}
               </div>
-              <p className="small muted center-text">Nog {previewNext.threshold - 7} tot {previewNext.title.toLowerCase()}.</p>
+              <p className="small muted center-text">{toGoText(previewNext.threshold - have, previewNext.title)}.</p>
             </div>
             <div className="preview-button" style={{ background: primary }}>Stempel aanvragen</div>
           </div>
@@ -262,7 +268,7 @@ export function BrandingEditor({ merchant, onClose }: Props) {
             </div>
             <div className="wallet-title">Klantenkaart</div>
             <div className="row-between small">
-              <span>Stempels<br /><strong>7 / 10</strong></span>
+              <span>Stempels<br /><strong>{have} / {shown}</strong></span>
               <span>Beloning tegoed<br /><strong>0</strong></span>
             </div>
           </div>

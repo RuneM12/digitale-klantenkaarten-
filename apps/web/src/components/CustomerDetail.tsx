@@ -146,6 +146,8 @@ export function CustomerDetail({ merchant, customerId, onClose }: {
           )}
           <AdjustForm customerId={customer.id} balance={customer.stamp_balance} goal={merchant.stamp_goal}
                       onDone={(text, ok) => { setFlash({ kind: ok ? "success" : "error", text }); if (ok) load(); }} />
+          <GiftForm customerId={customer.id}
+                    onDone={(text, ok) => { setFlash({ kind: ok ? "success" : "error", text }); if (ok) load(); }} />
         </section>
       </div>
 
@@ -174,7 +176,7 @@ function AdjustForm({ customerId, balance, goal, onDone }: {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const after = balance + delta;
-  const valid = delta !== 0 && after >= 0 && after < goal && reason.trim().length >= 3;
+  const valid = delta !== 0 && after >= 0 && delta <= 50 && reason.trim().length >= 3;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -183,27 +185,55 @@ function AdjustForm({ customerId, balance, goal, onDone }: {
     setBusy(false);
     if (error) return onDone(error, false);
     const earned = data?.earned_titles?.length ? ` 🎁 Verdiend: ${data.earned_titles.join(" en ")}.` : "";
-    onDone(`Correctie bewaard: ${delta > 0 ? "+" : ""}${delta} stempel${Math.abs(delta) > 1 ? "s" : ""}.${earned}`, true);
+    onDone(`Bewaard: ${delta > 0 ? "+" : ""}${delta} stempel${Math.abs(delta) > 1 ? "s" : ""}.${earned}`, true);
     setReason("");
     setDelta(1);
   }
 
   return (
     <form className="stack adjust" onSubmit={submit}>
-      <h3>Stempels corrigeren</h3>
+      <h3>Stempels toevoegen of aftrekken</h3>
       <div className="stepper" role="group" aria-label="Aantal stempels">
         <button type="button" className="secondary" aria-label="Eén minder" onClick={() => setDelta((d) => (d - 1 === 0 ? -1 : d - 1))}>−</button>
         <span className="stepper-value" aria-live="polite">{delta > 0 ? `+${delta}` : delta}</span>
         <button type="button" className="secondary" aria-label="Eén meer" onClick={() => setDelta((d) => (d + 1 === 0 ? 1 : d + 1))}>+</button>
-        <span className="muted small">wordt {after}</span>
+        <span className="muted small">wordt {after >= goal ? after % goal : after}</span>
       </div>
       <label>
         Reden <span className="muted small">(verplicht, komt in het logboek)</span>
         <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="bv. vergeten bij vorig bezoek" maxLength={200} />
       </label>
-      {after >= goal && <p className="muted small">Een correctie kan de kaart niet vol maken. Keur stempels goed via de kassa.</p>}
+      {after >= goal && <p className="muted small">De kaart wordt vol: de klant krijgt zijn beloning en begint opnieuw op {after % goal}.</p>}
       {after < 0 && <p className="muted small">De klant heeft maar {balance} stempels.</p>}
-      <button type="submit" disabled={!valid || busy}>{busy ? "Bezig…" : "Correctie bewaren"}</button>
+      <button type="submit" disabled={!valid || busy}>{busy ? "Bezig…" : "Stempels bewaren"}</button>
+    </form>
+  );
+}
+
+// Een los cadeau geven, wanneer de zaak dat wil. Komt op de kaart van de klant, met een melding.
+function GiftForm({ customerId, onDone }: { customerId: string; onDone: (text: string, ok: boolean) => void }) {
+  const { rpc } = useStaff();
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const { data, error } = await rpc<{ gift: string }>("give_customer_gift", { p_customer_id: customerId, p_title: title });
+    setBusy(false);
+    if (error || !data) return onDone(error ?? "Er liep iets mis.", false);
+    onDone(`🎁 Cadeau toegevoegd: ${data.gift}.`, true);
+    setTitle("");
+  }
+
+  return (
+    <form className="stack adjust" onSubmit={submit}>
+      <h3>Cadeau toevoegen</h3>
+      <label>
+        Cadeau <span className="muted small">(de klant ziet dit op zijn kaart en krijgt een melding)</span>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="bv. Gratis koffie" maxLength={80} />
+      </label>
+      <button type="submit" disabled={title.trim().length < 2 || busy}>{busy ? "Bezig…" : "Cadeau toevoegen"}</button>
     </form>
   );
 }
