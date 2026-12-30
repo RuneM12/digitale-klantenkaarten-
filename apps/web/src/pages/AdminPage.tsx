@@ -5,6 +5,7 @@ import { signOut, useAuth } from "../lib/auth";
 import { MfaGate } from "../components/MfaGate";
 import { BrandingEditor } from "../components/BrandingEditor";
 import { CustomerPageEditor } from "../components/CustomerPageEditor";
+import { StampIconPicker } from "../components/StampIconPicker";
 import { AppleWalletSetup } from "../components/AppleWalletSetup";
 
 type MerchantRow = {
@@ -108,6 +109,7 @@ function AdminDashboard() {
   const [mode, setMode] = useState<MerchantRow["loyalty_mode"]>("stamps");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [isDemo, setIsDemo] = useState(false);
+  const [stampIcon, setStampIcon] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -231,8 +233,8 @@ function AdminDashboard() {
     const { data, error } = await supabase.functions.invoke("admin-create-merchant", {
       body: { name, slug, loyalty_mode: mode, owner_email: ownerEmail, is_demo: isDemo },
     });
-    setBusy(false);
     if (error) {
+      setBusy(false);
       let message = "Aanmaken mislukt.";
       try {
         const body = await (error as { context?: Response }).context?.json();
@@ -243,7 +245,14 @@ function AdminDashboard() {
       setError(message);
       return;
     }
-    setInfo(`${data.merchant.name} is aangemaakt. ${data.owner_email} krijgt een e-mail om een wachtwoord te kiezen.`);
+    // De zaak bestaat al: lukt het icoon niet, dan is dat geen reden om opnieuw aan te maken.
+    const { error: iconError } = stampIcon
+      ? await supabase.rpc("admin_set_branding", { p_merchant_id: data.merchant.id, p_branding: { stamp_icon: stampIcon } })
+      : { error: null };
+    setBusy(false);
+    setInfo(`${data.merchant.name} is aangemaakt. ${data.owner_email} krijgt een e-mail om een wachtwoord te kiezen.`
+      + (iconError ? " Het stempel-icoon kon niet bewaard worden: kies het opnieuw via Huisstijl." : ""));
+    setStampIcon(undefined);
     setName("");
     setSlug("");
     setSlugTouched(false);
@@ -473,6 +482,14 @@ function AdminDashboard() {
               E-mailadres van de eigenaar
               <input type="email" required value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} />
             </label>
+            <fieldset>
+              <legend>Stempel-icoon</legend>
+              <StampIconPicker value={stampIcon} onChange={setStampIcon}
+                               color="#334155" background="#e2e8f0" detail="#ffffff" />
+              <span className="muted small">
+                Staat in de stempelrij van de Apple Wallet-kaart, in de kleuren van de zaak. Later aanpassen kan via Huisstijl.
+              </span>
+            </fieldset>
             <label className="row">
               <input type="checkbox" checked={isDemo} onChange={(e) => setIsDemo(e.target.checked)} />
               Demozaak (enkel om te pitchen)

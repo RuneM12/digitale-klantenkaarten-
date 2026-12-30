@@ -1,7 +1,7 @@
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { errorText, supabase } from "../lib/supabase";
 import { syncWalletCards, uploadLogo } from "../lib/brandingAdmin";
-import { STAMP_ICONS } from "../lib/stampIcons";
+import { StampIconPicker } from "./StampIconPicker";
 import { TextLogo, type LogoText } from "./TextLogo";
 
 // Huisstijl van één zaak instellen (enkel platformbeheerder).
@@ -163,16 +163,8 @@ export function BrandingEditor({ merchant, onClose }: Props) {
 
           <fieldset>
             <legend>Stempel-icoon</legend>
-            <div className="stamp-icons">
-              {[["", "Vinkje"], ...Object.entries(STAMP_ICONS).map(([k, i]) => [k, i.label])].map(([key, label]) => (
-                <label key={key}>
-                  <input type="radio" name="stamp_icon" checked={(b.stamp_icon ?? "") === key}
-                         onChange={() => set("stamp_icon", key || undefined)} />
-                  <StampIconView icon={key} color={primary} background={highlight} detail={accent} />
-                  {label}
-                </label>
-              ))}
-            </div>
+            <StampIconPicker value={b.stamp_icon} onChange={(v) => set("stamp_icon", v)}
+                             color={primary} background={highlight} detail={accent} />
             <span className="muted small">Staat in de stempelrij van de Apple Wallet-kaart.</span>
           </fieldset>
 
@@ -280,20 +272,6 @@ export function BrandingEditor({ merchant, onClose }: Props) {
         </div>
       </div>
     </section>
-  );
-}
-
-/** Gevulde stempel zoals op de Wallet-kaart. De tekening komt uit onze eigen code, nooit van een gebruiker. */
-function StampIconView({ icon, color, background, detail }: {
-  icon: string; color: string; background: string; detail: string;
-}) {
-  const drawing = STAMP_ICONS[icon]?.filled
-    ?? '<path d="M27 51L43 67L74 34" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>';
-  return (
-    <span className="stamp-icon" aria-hidden="true"
-          style={{ background, color, "--detail": detail } as CSSProperties}>
-      <svg viewBox="0 0 100 100" dangerouslySetInnerHTML={{ __html: drawing }} />
-    </span>
   );
 }
 
