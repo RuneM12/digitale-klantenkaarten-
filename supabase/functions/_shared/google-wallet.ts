@@ -27,6 +27,8 @@ export type Merchant = {
     primary_color?: string; accent_color?: string; highlight_color?: string;
     tagline?: string; wallet_logo_url?: string; logo_url?: string;
     website_url?: string; review_url?: string; daily_quote?: boolean;
+    /** Icoon in de stempelrij van de Apple-kaart (sleutel uit stamp-icons.ts); leeg = vinkje. */
+    stamp_icon?: string;
   };
 };
 export type Customer = {

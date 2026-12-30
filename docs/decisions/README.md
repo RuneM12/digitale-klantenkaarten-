@@ -28,3 +28,4 @@ Elke beslissing krijgt een kort bestand: wat we kozen, waarom, en wat het altern
 | [0023](0023-klant-geen-wifi.md) | Stempel zonder internet: de kassa geeft hem, met "klant geen wifi" | voorgesteld |
 | [0024](0024-sessie-verdwenen.md) | Klantenpagina overleeft een verdwenen sessie | voorgesteld |
 | [0025](0025-correctie-geeft-beloning.md) | Een correctie geeft ook de beloning | voorgesteld |
+| [0026](0026-stempel-icoon.md) | Eigen stempel-icoon per zaak op de Apple Wallet-kaart | voorgesteld |
