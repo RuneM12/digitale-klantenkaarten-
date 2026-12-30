@@ -13,7 +13,7 @@ import { APP_URL, type Customer, type Merchant } from "./google-wallet.ts";
 import { belgianDate, quoteOfTheDay } from "./quotes.ts";
 import { bodyOf, fullDate, shortDate } from "./offer.ts";
 import { type IconShape, STAMP_SHAPES } from "./stamp-icons.ts";
-import { howToSave, nextTier, readyText } from "./rewards.ts";
+import { howToSave, nextTier, readyText, toGoText } from "./rewards.ts";
 
 export type AppleConfig = {
   team_id: string | null;
@@ -159,8 +159,18 @@ function currentOffer(p: ApplePass) {
     : null;
 }
 
-/** offerOnStrip: de aanbieding staat al volledig op de afbeelding (zie offerStrip). */
-export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass, offerOnStrip = false) {
+/** Zin onder de stempels, enkel voor zaken met één beloning. Bij meer beloningen zeggen de velden en sterretjes het. */
+export function stripSentence(m: Merchant, c: Customer): string | null {
+  if ((m.tiers?.length ?? 0) !== 1) return null;
+  const next = nextTier(m, c.stamp_balance);
+  return toGoText(Math.max(0, next.threshold - c.stamp_balance), next.title);
+}
+
+/**
+ * offerOnStrip: de aanbieding staat al volledig op de afbeelding (zie offerStrips).
+ * sentenceOnStrip: "Nog 3 stempels voor…" staat al onder de stempels, dus niet nog eens in de velden.
+ */
+export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass, offerOnStrip = false, sentenceOnStrip = false) {
   const next = nextTier(m, c.stamp_balance);
   const toGo = Math.max(0, next.threshold - c.stamp_balance);
   const bg = m.branding.primary_color ?? "#1B2F5E";
@@ -225,9 +235,9 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
       primaryFields: [],
       secondaryFields: [
         { key: "naam", label: "KLANT", value: c.first_name },
-        ready
+        ...(sentenceOnStrip && !ready ? [] : [ready
           ? { key: "status", label: "KLAAR OM IN TE WISSELEN", value: readyCount === 1 ? "1 beloning" : `${readyCount} beloningen`, textAlignment: "PKTextAlignmentRight" }
-          : { key: "status", label: "NOG TE SPAREN", value: `${toGo} ${toGo === 1 ? "stempel" : "stempels"}`, textAlignment: "PKTextAlignmentRight" },
+          : { key: "status", label: "NOG TE SPAREN", value: `${toGo} ${toGo === 1 ? "stempel" : "stempels"}`, textAlignment: "PKTextAlignmentRight" }]),
       ],
       // Lukte de afbeelding met de aanbieding niet, dan komt de titel hier in de plaats van de beloning.
       // Zonder changeMessage: de melding over een beloning komt van "bericht" (zie wallet-sync).
@@ -439,8 +449,9 @@ function rasterIcon(shapes: IconShape[], size: number): Float32Array {
  * Stempelrij als strip-afbeelding: gevulde rondjes voor behaalde stempels, open rondjes voor de rest,
  * met het icoon van de zaak (branding.stamp_icon) of een vinkje als er geen gekozen is.
  * Een sterretje staat bij de stempels die een beloning geven (enkel bij meer dan één beloning).
+ * caption: de zin onder de stempels (zie captions).
  */
-export async function stampStrip(m: Merchant, have: number, scale: number): Promise<Uint8Array> {
+export async function stampStrip(m: Merchant, have: number, scale: number, caption?: Image): Promise<Uint8Array> {
   const W = 375 * scale, H = 144 * scale;
   const Img = await imageLib();
   const img = new Img(W, H);
@@ -455,10 +466,11 @@ export async function stampStrip(m: Merchant, have: number, scale: number): Prom
   const goal = Math.max(1, Math.min(m.stamp_goal, 30));
   const rows = goal <= 6 ? 1 : goal <= 16 ? 2 : 3;
   const perRow = Math.ceil(goal / rows);
-  const cell = Math.min((W - 32 * scale) / perRow, (H - 20 * scale) / rows);
+  const below = caption ? caption.height + 8 * scale : 0;
+  const cell = Math.min((W - 32 * scale) / perRow, (H - 20 * scale - below) / rows);
   const r = cell * 0.42, ring = Math.max(1.2 * scale, r * 0.05);
   const gridW = cell * perRow, gridH = cell * rows;
-  const ox = (W - gridW) / 2, oy = (H - gridH) / 2;
+  const ox = (W - gridW) / 2, oy = (H - gridH - below) / 2;
   const iconSize = Math.round(r * 1.56);
   const key = m.branding.stamp_icon ?? "";
   const shapes = Object.hasOwn(STAMP_SHAPES, key) ? STAMP_SHAPES[key] : null;
@@ -537,6 +549,7 @@ export async function stampStrip(m: Merchant, have: number, scale: number): Prom
       star(sx, sy, r * 0.32, detail);
     }
   }
+  if (caption) img.composite(caption, Math.round((W - caption.width) / 2), Math.round(oy + gridH + 8 * scale));
   return await img.encode();
 }
 
@@ -553,6 +566,24 @@ async function loadFonts() {
     fonts = { bold: await get("Inter-Bold.ttf"), medium: await get("Inter-Medium.ttf") };
   }
   return fonts;
+}
+
+/** De zin onder de stempels als afbeelding, voor elke schaal. Een lange zin wordt kleiner, nooit afgekapt. */
+export async function captions(m: Merchant, sentence: string): Promise<Image[]> {
+  // deno-lint-ignore no-explicit-any
+  const Img = await imageLib() as any;
+  const { bold } = await loadFonts();
+  const [r, g, b] = textOn(m.branding.primary_color).match(/\d+/g)!.map(Number);
+  const ink = ((r << 24) | (g << 16) | (b << 8) | 255) >>> 0;
+  const out: Image[] = [];
+  for (const k of [1, 2, 3]) {
+    const write = (size: number) => Img.renderText(bold, size * k, sentence, ink);
+    const maxW = (375 - 32) * k;
+    let text = await write(17);
+    if (text.width > maxW) text = await write(Math.floor(17 * k * maxW / text.width) / k);
+    out.push(text.width > maxW ? await downscale(text, maxW, Math.round(text.height * maxW / text.width)) : text);
+  }
+  return out;
 }
 
 /**
@@ -634,9 +665,19 @@ export async function buildPass(
       console.warn("aanbieding op de kaart tekenen mislukt", e); // dan de gewone kaart
     }
   }
-  const [strip1, strip2, strip3] = strips ?? [await stampStrip(m, have, 1), await stampStrip(m, have, 2), await stampStrip(m, have, 3)];
+  const sentence = strips ? null : stripSentence(m, c);
+  let texts: Image[] | null = null;
+  if (sentence) {
+    try {
+      texts = await captions(m, sentence);
+    } catch (e) {
+      console.warn("zin onder de stempels tekenen mislukt", e); // dan staat het in de velden
+    }
+  }
+  const [strip1, strip2, strip3] = strips ??
+    [await stampStrip(m, have, 1, texts?.[0]), await stampStrip(m, have, 2, texts?.[1]), await stampStrip(m, have, 3, texts?.[2])];
   const files: Record<string, Uint8Array> = {
-    "pass.json": new TextEncoder().encode(JSON.stringify(passJson(cfg, m, c, p, Boolean(strips)))),
+    "pass.json": new TextEncoder().encode(JSON.stringify(passJson(cfg, m, c, p, Boolean(strips), Boolean(texts)))),
     ...images,
     "strip.png": strip1,
     "strip@2x.png": strip2,

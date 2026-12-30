@@ -1,7 +1,7 @@
 // deno test --allow-env supabase/functions/_shared/rewards.test.ts
 import { cardState } from "./google-wallet.ts";
 import { type AppleConfig, passJson } from "./apple-wallet.ts";
-import { howToSave, syncPlan } from "./rewards.ts";
+import { howToSave, syncPlan, toGoText } from "./rewards.ts";
 
 function equal(got: unknown, want: unknown) {
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${JSON.stringify(got)} in plaats van ${JSON.stringify(want)}`);
@@ -58,14 +58,14 @@ Deno.test("een nieuwe beloning wordt meteen gemeld", () => {
 });
 
 Deno.test("'bijna' vertrekt pas 24 uur na de laatste stempel, en één keer", () => {
-  equal(plan(2, [], 1, 0), [null, null]); // nog te ver
-  equal(plan(3, [], 2, 0), [null, MORGEN]);
-  equal(plan(9, [], 5, 0), [null, MORGEN]);
-  equal(plan(4, [], 3, 0, "2026-12-28T10:00:00.000Z"), [null, MORGEN]); // nieuwe stempel: opnieuw 24 uur
+  equal(plan(2, [], 1, 0), ["Nog 3 stempels tot 5 % korting.", null]); // nog te ver
+  equal(plan(3, [], 2, 0), ["Nog 2 stempels tot 5 % korting.", MORGEN]);
+  equal(plan(9, [], 5, 0), ["Nog 1 stempel tot 10 % korting.", MORGEN]);
+  equal(plan(4, [], 3, 0, "2026-12-28T10:00:00.000Z"), ["Nog 1 stempel tot 5 % korting.", MORGEN]); // nieuwe stempel: opnieuw 24 uur
   equal(plan(4, [], 4, 0, MORGEN), [null, MORGEN]); // te vroeg
-  equal(plan(4, [], 4, 0, MORGEN, new Date(MORGEN)), ["Nog 1 stempel tot 5 % korting bij Lucky Meat.", null]);
+  equal(plan(4, [], 4, 0, MORGEN, new Date(MORGEN)), ["Nog 1 stempel tot 5 % korting.", null]);
   equal(plan(4, [], 4, 0, null), [null, null]); // al verstuurd
-  equal(plan(4, [], 3, 0, null), [null, null]); // al verstuurd bij 3
+  equal(plan(4, [], 3, 0, null), ["Nog 1 stempel tot 5 % korting.", null]); // al verstuurd bij 3
 });
 
 Deno.test("inwisselen of een correctie stuurt niets te vroeg", () => {
@@ -73,4 +73,37 @@ Deno.test("inwisselen of een correctie stuurt niets te vroeg", () => {
   equal(plan(8, [], 8, 1, MORGEN), [null, MORGEN]); // ingewisseld: de planning blijft
   equal(plan(4, [], 6, 0), [null, null]);
   equal(plan(2, [], 4, 0, MORGEN), [null, null]); // niet meer dichtbij
+});
+
+const bakker = { ...meat, name: "Rune The Baker", stamp_goal: 6, euro_per_stamp: null, tiers: [{ threshold: 6, title: "1 gratis zuurdesembrood naar keuze" }] };
+
+Deno.test("de zin onder de stempels", () => {
+  equal(toGoText(2, "1 gratis zuurdesembrood naar keuze"), "Nog 2 stempels voor een gratis zuurdesembrood");
+  equal(toGoText(1, "Gratis koffie"), "Nog 1 stempel voor uw gratis koffie");
+  equal(toGoText(4, "10 % korting"), "Nog 4 stempels tot 10 % korting");
+  equal(toGoText(3, "Uw beloning"), "Nog 3 stempels tot uw beloning");
+});
+
+Deno.test("meerdere stempels tegelijk geven één melding", () => {
+  const state = { last_balance: 1, last_credits: 0, near_due_at: null };
+  equal(syncPlan(bakker, klant(2), state, NU).message, { title: "1 stempel erbij!", body: "Nog 4 stempels voor een gratis zuurdesembrood." });
+  equal(syncPlan(bakker, klant(4), state, NU).message, { title: "3 stempels erbij!", body: "Nog 2 stempels voor een gratis zuurdesembrood." });
+  equal(syncPlan(bakker, klant(1), { ...state, last_balance: 3 }, NU).message, null); // aftrekken: geen melding
+  // Kaart vol en meteen verder: enkel de felicitatie
+  equal(syncPlan(bakker, klant(2, ["Gratis brood"]), { ...state, last_balance: 5 }, NU).message!.title, "Gefeliciteerd, Sofie!");
+});
+
+Deno.test("een los cadeau is gekregen, niet verdiend", () => {
+  const c = { ...klant(5, ["Gratis brood", "Gratis koffie"]), gifts: [false, true] };
+  equal(syncPlan(bakker, c, { last_balance: 5, last_credits: 1, near_due_at: MORGEN }, NU),
+    { message: { title: "Een cadeau voor u, Sofie!", body: "Gratis koffie van Rune The Baker. Toon uw kaart aan de kassa." }, near_due_at: MORGEN });
+});
+
+Deno.test("Apple-kaart: staat de zin onder de stempels, dan niet nog eens in de velden", () => {
+  const fields = (c: ReturnType<typeof klant>, sentence: boolean) =>
+    passJson({ team_id: "T", pass_type_id: "pass.test" } as AppleConfig, bakker, c,
+      { customer_id: "c", auth_token: "t", last_message: null, synced_at: null }, false, sentence).storeCard.secondaryFields.map((f) => f.key);
+  equal(fields(klant(2), true), ["naam"]);
+  equal(fields(klant(2), false), ["naam", "status"]);
+  equal(fields(klant(2, ["Gratis brood"]), true), ["naam", "status"]);
 });

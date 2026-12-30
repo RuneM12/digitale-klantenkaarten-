@@ -4,7 +4,7 @@
 
 import { APP_URL } from "./app-url.ts";
 import { quoteOfTheDay } from "./quotes.ts";
-import { howToSave, nextTier, readyText, type Tier } from "./rewards.ts";
+import { howToSave, nextTier, readyText, toGoText, type Tier } from "./rewards.ts";
 
 export { APP_URL };
 
@@ -36,6 +36,8 @@ export type Customer = {
   /** Verdiende beloningen die nog openstaan, oudste eerst. */
   rewards?: string[];
   welcome_gift?: string | null;
+  /** Per open beloning in `rewards`: kreeg de klant ze als los cadeau van de zaak? */
+  gifts?: boolean[];
 };
 
 function serviceAccount(): ServiceAccount {
@@ -137,7 +139,7 @@ export function cardState(m: Merchant, c: Customer) {
       header: ready ? "Klaar voor u" : "Nog te sparen",
       body: ready
         ? `${ready}. Toon deze kaart aan de kassa${c.welcome_gift ? " bij uw aankoop" : ""}.`
-        : `Nog ${toGo} ${toGo === 1 ? "stempel" : "stempels"} tot ${next.title}.`,
+        : `${toGoText(toGo, next.title)}.`,
     }, ...((m.tiers?.length ?? 0) > 1 ? [{ id: "spaar", header: "Zo spaart u", body: howToSave(m) }] : []),
     ...(m.branding.daily_quote ? [{ id: "quote", header: "Quote van de dag", body: quoteOfTheDay() }] : [])],
     linksModuleData: cardLinks(m),

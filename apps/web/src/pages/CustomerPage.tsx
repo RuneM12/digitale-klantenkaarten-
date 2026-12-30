@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { customerClient as sb, errorText } from "../lib/supabase";
 import { rememberDevice } from "../lib/device";
 import { customerRpc } from "../lib/customerRpc";
+import { toGoText } from "../lib/toGo";
 import { StampGrid } from "../components/StampGrid";
 import { TextLogo } from "../components/TextLogo";
 import { CustomerLanding } from "../components/CustomerLanding";
@@ -209,11 +210,13 @@ export function CustomerPage() {
               <p className="center-text">
                 <strong>{card.stamp_balance} van {card.stamp_goal}</strong> stempels
               </p>
-              {card.next_reward && (card.near_reward || merchant.rewards.length > 1) && (
+              {card.next_reward && (merchant.rewards.length > 1 ? (
                 <p className="center-text muted">
                   Nog {card.next_reward.threshold - card.stamp_balance} tot {card.next_reward.title.toLowerCase()}.
                 </p>
-              )}
+              ) : (
+                <p className="center-text">{toGoText(card.next_reward.threshold - card.stamp_balance, card.next_reward.title)}.</p>
+              ))}
             </section>
 
             {card.open_rewards.length > 0 && (

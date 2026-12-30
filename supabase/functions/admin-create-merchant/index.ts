@@ -18,6 +18,9 @@ type Body = {
   is_demo?: boolean;
 };
 
+// Zoveel stempels heeft de kaart van een nieuwe zaak (later aan te passen in het Huisstijl-scherm).
+const STAMP_GOAL = 6;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Enkel POST" }, 405);
@@ -61,7 +64,7 @@ Deno.serve(async (req) => {
   // 3. Handelaar aanmaken
   const { data: merchant, error: merchantError } = await admin
     .from("merchants")
-    .insert({ name, slug, loyalty_mode: mode, is_demo: body.is_demo === true })
+    .insert({ name, slug, loyalty_mode: mode, stamp_goal: STAMP_GOAL, is_demo: body.is_demo === true })
     .select("id, slug, name")
     .single();
   if (merchantError) {
@@ -94,7 +97,7 @@ Deno.serve(async (req) => {
   }
 
   // 5. Standaardbeloning bij een volle kaart (naam aan te passen in het Huisstijl-scherm)
-  await admin.from("rewards").insert({ merchant_id: merchant.id, kind: "stamps", threshold: 10, title: "Uw beloning" });
+  await admin.from("rewards").insert({ merchant_id: merchant.id, kind: "stamps", threshold: STAMP_GOAL, title: "Uw beloning" });
 
   return json({ merchant, owner_email: ownerEmail }, 201);
 });

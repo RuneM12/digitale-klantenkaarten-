@@ -43,6 +43,11 @@ type Award = { count: number } | { amount: number };
 const awardParams = (a: Award) => ("amount" in a ? { p_amount: a.amount } : { p_count: a.count });
 type Redeem = (c: { id: string; first_name: string }, reward: OpenReward) => Promise<void>;
 
+/** Meer dan één bezoek per dag gaat niet via de kassa; de eigenaar kan het wel altijd op de klantfiche. */
+const awardError = (error: string | null) =>
+  !error ? "Er liep iets mis."
+    : /vandaag al stempels/.test(error) ? `${error}. Toch stempels toevoegen? Dat kan bij Klanten, op de fiche van de klant.` : error;
+
 function resultText(name: string, r: AwardResult) {
   const base = `${name}: +${r.stamps_added}, nu ${r.stamp_balance} stempels.`;
   return r.rewards_earned > 0 ? `${base} 🎁 ${r.earned_titles.join(" en ")} verdiend!` : base;
@@ -115,7 +120,7 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
 
   async function approve(item: QueueItem, award: Award) {
     const { data, error } = await rpc<AwardResult>("approve_request", { p_request_id: item.id, ...awardParams(award) });
-    if (error || !data) setFlash({ kind: "error", text: error ?? "Er liep iets mis." });
+    if (error || !data) setFlash({ kind: "error", text: awardError(error) });
     else setFlash({ kind: "success", text: resultText(item.customer.first_name, data), gift: giftOf(item.customer) });
     loadQueue();
   }
@@ -328,7 +333,7 @@ function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
     });
     // Geldt voor één klant: daarna weer uit.
     if (!error) setNoWifi(false);
-    onFlash(error || !data ? { kind: "error", text: error ?? "Er liep iets mis." }
+    onFlash(error || !data ? { kind: "error", text: awardError(error) }
                            : { kind: "success", text: resultText(c.first_name, data),
                                gift: gifts.has(c.id) ? { id: c.id, first_name: c.first_name, title: gifts.get(c.id)! } : undefined });
     search(term);

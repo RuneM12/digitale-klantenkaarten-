@@ -41,12 +41,12 @@ select pg_temp.login_als('00000000-0000-0000-0000-0000000016f1');
 select throws_ok($$select public.admin_set_rewards('16000000-0000-0000-0000-00000000000a', '[{"threshold":10,"title":"Gratis alles"}]')$$,
   '42501', null, 'beheerder zonder tweestapsverificatie wordt geweigerd');
 select pg_temp.login_als('00000000-0000-0000-0000-0000000016f1', 'aal2');
-select throws_ok($$select public.admin_set_rewards('16000000-0000-0000-0000-00000000000a', '[{"threshold":5,"title":"5 % korting"}]')$$,
-  '22023', null, 'een beloning bij de volle kaart is verplicht');
+select throws_ok($$select public.admin_set_rewards('16000000-0000-0000-0000-00000000000a', '[]')$$,
+  '22023', null, 'minstens één beloning is verplicht');
 select throws_ok($$select public.admin_set_rewards('16000000-0000-0000-0000-00000000000a', '[{"threshold":10,"title":"Een"},{"threshold":10,"title":"Twee"}]')$$,
   '22023', null, 'geen twee beloningen bij dezelfde stand');
-select throws_ok($$select public.admin_set_rewards('16000000-0000-0000-0000-00000000000a', '[{"threshold":11,"title":"Te ver"},{"threshold":10,"title":"Vol"}]')$$,
-  '22023', null, 'niet voorbij de volle kaart');
+select throws_ok($$select public.admin_set_rewards('16000000-0000-0000-0000-00000000000a', '[{"threshold":31,"title":"Te ver"},{"threshold":10,"title":"Vol"}]')$$,
+  '22023', null, 'hoogstens 30 stempels op een kaart');
 select lives_ok($$select public.admin_set_rewards('16000000-0000-0000-0000-00000000000a',
   '[{"threshold":5,"title":"5 % korting"},{"threshold":10,"title":"10 % korting"}]', 'Gratis burger', 25)$$, 'beheerder stelt ze in');
 select throws_ok($$select public.admin_set_rewards('16000000-0000-0000-0000-00000000000a', '[{"threshold":10,"title":"Vol"}]', null, 0)$$,

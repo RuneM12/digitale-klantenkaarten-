@@ -35,8 +35,8 @@ select throws_ok($$select public.adjust_stamps('31000000-0000-0000-0000-00000000
   '22023', null, 'correctie zonder reden lukt niet');
 select throws_ok($$select public.adjust_stamps('31000000-0000-0000-0000-000000000001', -6, 'te veel')$$,
   '22023', null, 'saldo kan niet onder 0');
-select throws_ok($$select public.adjust_stamps('31000000-0000-0000-0000-000000000001', 5, 'kaart vol')$$,
-  '22023', null, 'een correctie maakt de kaart niet vol');
+select throws_ok($$select public.adjust_stamps('31000000-0000-0000-0000-000000000001', 51, 'veel te veel')$$,
+  '22023', null, 'hoogstens 50 stempels per keer');
 select is((public.adjust_stamps('31000000-0000-0000-0000-000000000001', 2, 'Vergeten bij vorig bezoek')
            ->> 'stamp_balance')::int, 7, 'correctie +2: van 5 naar 7');
 select is((public.adjust_stamps('31000000-0000-0000-0000-000000000001', -1, 'Dubbel gescand')

@@ -4,7 +4,7 @@ import type { MerchantInfo } from "../pages/MerchantHomePage";
 
 export type LogEntry = {
   at: string;
-  kind: "visit" | "adjustment" | "redemption" | "rejected";
+  kind: "visit" | "adjustment" | "redemption" | "rejected" | "gift";
   customer_id: string;
   customer: string;
   amount: number;
@@ -42,6 +42,7 @@ export function LogTab({ merchant }: { merchant: MerchantInfo }) {
           <option value="all">Alles</option>
           <option value="visit">Stempels</option>
           <option value="adjustment">Correcties ({corrections})</option>
+          <option value="gift">Cadeaus</option>
           <option value="redemption">Ingewisseld</option>
           <option value="rejected">Geweigerd</option>
         </select>
@@ -59,6 +60,7 @@ const LABEL: Record<LogEntry["kind"], string> = {
   adjustment: "Correctie",
   redemption: "Ingewisseld",
   rejected: "Geweigerd",
+  gift: "Cadeau",
 };
 
 export function LogList({ entries, showCustomer }: { entries: LogEntry[]; showCustomer: boolean }) {
