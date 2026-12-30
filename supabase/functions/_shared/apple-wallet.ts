@@ -12,6 +12,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { APP_URL, type Customer, type Merchant } from "./google-wallet.ts";
 import { belgianDate, quoteOfTheDay } from "./quotes.ts";
 import { bodyOf, fullDate, shortDate } from "./offer.ts";
+import { type IconShape, STAMP_SHAPES } from "./stamp-icons.ts";
 import { howToSave, nextTier, readyText } from "./rewards.ts";
 
 export type AppleConfig = {
@@ -370,6 +371,8 @@ function hexRgb(hex: string | undefined, fallback: string): [number, number, num
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+const toHex = (c: number[]) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+
 /** Effen achtergrond van een logo doorzichtig maken (kleur van de hoeken), met zachte randen. */
 function keyOutBackground(img: Image): Image {
   const out = img.clone();
@@ -402,9 +405,40 @@ function cropToContent(img: Image): Image {
   return (img as any).clone().crop(x0, y0, x1 - x0 + 1, y1 - y0 + 1) as Image;
 }
 
+/** Tekent een icoon van size x size: per pixel hoeveel hoofdkleur en hoeveel detailkleur (0 tot 1). */
+function rasterIcon(shapes: IconShape[], size: number): Float32Array {
+  const out = new Float32Array(size * size * 2), k = size / 100;
+  for (const [detail, filled, width, flat] of shapes) {
+    const p = flat.map((v) => v * k), half = width * k / 2;
+    const xs = p.filter((_, i) => i % 2 === 0), ys = p.filter((_, i) => i % 2 === 1);
+    const x0 = Math.max(0, Math.floor(Math.min(...xs) - half - 1)), x1 = Math.min(size - 1, Math.ceil(Math.max(...xs) + half + 1));
+    const y0 = Math.max(0, Math.floor(Math.min(...ys) - half - 1)), y1 = Math.min(size - 1, Math.ceil(Math.max(...ys) + half + 1));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      // Afstand tot de dichtste lijn; bij een gevulde vorm telt binnenin positief.
+      const px = x + 0.5, py = y + 0.5;
+      let near = Infinity, inside = false;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const ax = p[i], ay = p[i + 1], vx = p[i + 2] - ax, vy = p[i + 3] - ay;
+        const u = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy || 1)));
+        const dx = px - ax - u * vx, dy = py - ay - u * vy;
+        near = Math.min(near, dx * dx + dy * dy);
+        if (filled && ay > py !== ay + vy > py && px < vx * (py - ay) / vy + ax) inside = !inside;
+      }
+      const d = Math.sqrt(near);
+      const cover = Math.min(1, Math.max(0, half + (inside ? d : -d) + 0.5));
+      if (cover <= 0) continue;
+      const o = (y * size + x) * 2;
+      out[o] *= 1 - cover; out[o + 1] *= 1 - cover;
+      out[o + detail] += cover;
+    }
+  }
+  return out;
+}
+
 /**
- * Stempelrij als strip-afbeelding: gevulde rondjes voor behaalde stempels, open rondjes voor de rest.
- * Een ster staat bij de stempels die een beloning geven (enkel bij meer dan één beloning).
+ * Stempelrij als strip-afbeelding: gevulde rondjes voor behaalde stempels, open rondjes voor de rest,
+ * met het icoon van de zaak (branding.stamp_icon) of een vinkje als er geen gekozen is.
+ * Een sterretje staat bij de stempels die een beloning geven (enkel bij meer dan één beloning).
  */
 export async function stampStrip(m: Merchant, have: number, scale: number): Promise<Uint8Array> {
   const W = 375 * scale, H = 144 * scale;
@@ -413,53 +447,64 @@ export async function stampStrip(m: Merchant, have: number, scale: number): Prom
   const b = img.bitmap;
   const bg = hexRgb(m.branding.primary_color, "#1B2F5E");
   const gold = hexRgb(m.branding.highlight_color ?? m.branding.accent_color, "#B8894F");
+  const light = hexRgb(m.branding.accent_color, "#F4F0E7");
+  // Details en sterretjes liggen op de hoofdkleur: een te donkere achtergrondkleur wordt crème.
+  const detail = contrast(toHex(light), toHex(bg)) >= 3 ? light : hexRgb(undefined, "#F4F0E7");
   for (let i = 0; i < b.length; i += 4) { b[i] = bg[0]; b[i + 1] = bg[1]; b[i + 2] = bg[2]; b[i + 3] = 255; }
 
   const goal = Math.max(1, Math.min(m.stamp_goal, 30));
   const rows = goal <= 6 ? 1 : goal <= 16 ? 2 : 3;
   const perRow = Math.ceil(goal / rows);
-  const padX = 16 * scale, padY = 14 * scale;
-  const cell = Math.min((W - 2 * padX) / perRow, (H - 2 * padY) / rows);
-  const r = cell * 0.34, ring = Math.max(1.2 * scale, r * 0.09);
+  const cell = Math.min((W - 32 * scale) / perRow, (H - 20 * scale) / rows);
+  const r = cell * 0.42, ring = Math.max(1.2 * scale, r * 0.05);
   const gridW = cell * perRow, gridH = cell * rows;
   const ox = (W - gridW) / 2, oy = (H - gridH) / 2;
+  const iconSize = Math.round(r * 1.56);
+  const key = m.branding.stamp_icon ?? "";
+  const shapes = Object.hasOwn(STAMP_SHAPES, key) ? STAMP_SHAPES[key] : null;
+  const icon = shapes && { filled: rasterIcon(shapes.filled, iconSize), outline: rasterIcon(shapes.outline, iconSize) };
 
-  const paint = (cx: number, cy: number, filled: boolean) => {
-    const x0 = Math.floor(cx - r - 2), x1 = Math.ceil(cx + r + 2);
-    const y0 = Math.floor(cy - r - 2), y1 = Math.ceil(cy + r + 2);
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      if (x < 0 || y < 0 || x >= W || y >= H) continue;
-      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
-      const outer = Math.min(1, Math.max(0, r - d + 0.5));
-      const cover = filled ? outer : outer * Math.min(1, Math.max(0, d - (r - ring) + 0.5));
-      if (cover <= 0) continue;
-      const i = (y * W + x) * 4;
-      for (let k = 0; k < 3; k++) b[i + k] = Math.round(b[i + k] * (1 - cover) + gold[k] * cover);
-    }
-    if (filled) {
-      // klein vinkje in de kleur van de kaart
-      const t = r * 0.11;
-      const pts: [number, number][] = [[cx - r * 0.42, cy + r * 0.02], [cx - r * 0.12, cy + r * 0.32], [cx + r * 0.45, cy - r * 0.3]];
-      for (let s = 0; s < 2; s++) {
-        const [ax, ay] = pts[s], [bx, by] = pts[s + 1];
-        for (let y = Math.floor(Math.min(ay, by) - t - 1); y <= Math.ceil(Math.max(ay, by) + t + 1); y++) {
-          for (let x = Math.floor(Math.min(ax, bx) - t - 1); x <= Math.ceil(Math.max(ax, bx) + t + 1); x++) {
-            const px = x + 0.5, py = y + 0.5, vx = bx - ax, vy = by - ay;
-            const u = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy)));
-            const d = Math.hypot(px - (ax + u * vx), py - (ay + u * vy));
-            const cover = Math.min(1, Math.max(0, t - d + 0.5));
-            if (cover <= 0) continue;
-            const i = (y * W + x) * 4;
-            for (let k = 0; k < 3; k++) b[i + k] = Math.round(b[i + k] * (1 - cover) + bg[k] * cover);
-          }
-        }
+  const blend = (x: number, y: number, color: number[], cover: number) => {
+    if (cover <= 0 || x < 0 || y < 0 || x >= W || y >= H) return;
+    const i = (y * W + x) * 4;
+    for (let k = 0; k < 3; k++) b[i + k] = Math.round(b[i + k] * (1 - cover) + color[k] * cover);
+  };
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+
+  const circle = (cx: number, cy: number, filled: boolean) => {
+    for (let y = Math.floor(cy - r - 2); y <= Math.ceil(cy + r + 2); y++) {
+      for (let x = Math.floor(cx - r - 2); x <= Math.ceil(cx + r + 2); x++) {
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+        const outer = clamp(r - d + 0.5);
+        blend(x, y, gold, filled ? outer : outer * (0.07 + 0.53 * clamp(d - (r - ring) + 0.5)));
       }
     }
   };
-  const star = (cx: number, cy: number) => {
-    const R = r * 0.56;
+  const drawIcon = (cx: number, cy: number, filled: boolean) => {
+    const src = filled ? icon!.filled : icon!.outline, x0 = Math.round(cx - iconSize / 2), y0 = Math.round(cy - iconSize / 2);
+    for (let y = 0; y < iconSize; y++) for (let x = 0; x < iconSize; x++) {
+      const o = (y * iconSize + x) * 2, main = src[o], extra = src[o + 1], sum = main + extra;
+      if (sum <= 0) continue;
+      if (filled) blend(x0 + x, y0 + y, bg.map((v, k) => (v * main + detail[k] * extra) / sum), Math.min(1, sum));
+      else blend(x0 + x, y0 + y, gold, 0.75 * main);
+    }
+  };
+  /** Vinkje in de kleur van de kaart, voor zaken zonder eigen icoon. */
+  const check = (cx: number, cy: number) => {
+    const t = r * 0.1;
+    const pts: [number, number][] = [[cx - r * 0.42, cy + r * 0.02], [cx - r * 0.12, cy + r * 0.32], [cx + r * 0.45, cy - r * 0.3]];
+    const dist = (px: number, py: number, s: number) => {
+      const [ax, ay] = pts[s], vx = pts[s + 1][0] - ax, vy = pts[s + 1][1] - ay;
+      const u = clamp(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy));
+      return Math.hypot(px - (ax + u * vx), py - (ay + u * vy));
+    };
+    for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+      blend(x, y, bg, clamp(t - Math.min(dist(x + 0.5, y + 0.5, 0), dist(x + 0.5, y + 0.5, 1)) + 0.5));
+    }
+  };
+  const star = (cx: number, cy: number, R: number, color: number[]) => {
     const pts = Array.from({ length: 10 }, (_, k) => {
-      const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? R * 0.45 : R;
+      const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? R * 0.5 : R;
       return [cx + q * Math.cos(a), cy + q * Math.sin(a)];
     });
     const inside = (x: number, y: number) => {
@@ -473,8 +518,7 @@ export async function stampStrip(m: Merchant, have: number, scale: number): Prom
     for (let y = Math.floor(cy - R); y <= Math.ceil(cy + R); y++) for (let x = Math.floor(cx - R); x <= Math.ceil(cx + R); x++) {
       let cover = 0; // 4 x 4 punten per pixel, voor zachte randen
       for (let k = 0; k < 16; k++) if (inside(x + (k % 4 + 0.5) / 4, y + ((k >> 2) + 0.5) / 4)) cover += 1 / 16;
-      const i = (y * W + x) * 4;
-      for (let k = 0; k < 3; k++) b[i + k] = Math.round(b[i + k] * (1 - cover) + gold[k] * cover);
+      blend(x, y, color, cover);
     }
   };
   const tiers = m.tiers ?? [];
@@ -483,9 +527,15 @@ export async function stampStrip(m: Merchant, have: number, scale: number): Prom
     const row = Math.floor(n / perRow), col = n % perRow;
     const inRow = row === rows - 1 ? goal - perRow * (rows - 1) : perRow;
     const rowOx = ox + (perRow - inRow) * cell / 2;
-    const cx = rowOx + (col + 0.5) * cell, cy = oy + (row + 0.5) * cell;
-    paint(cx, cy, n < have);
-    if (n >= have && milestones.has(n + 1)) star(cx, cy);
+    const cx = rowOx + (col + 0.5) * cell, cy = oy + (row + 0.5) * cell, filled = n < have;
+    circle(cx, cy, filled);
+    if (icon) drawIcon(cx, cy, filled);
+    else if (filled) check(cx, cy);
+    if (milestones.has(n + 1)) {
+      const sx = cx + r * 0.74, sy = cy - r * 0.74;
+      star(sx, sy, r * 0.5, bg); // rand in de kleur van de kaart
+      star(sx, sy, r * 0.32, detail);
+    }
   }
   return await img.encode();
 }

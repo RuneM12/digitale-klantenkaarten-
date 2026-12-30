@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(14);
+select plan(16);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000005a1', 'eigenaar-a5@test.local'),
@@ -48,8 +48,10 @@ select throws_ok($$select public.admin_set_branding('50000000-0000-0000-0000-000
   '22023', null, 'websitelink zonder https geweigerd');
 select throws_ok($$select public.admin_set_branding('50000000-0000-0000-0000-00000000000a', '{"review_url":"https://x.test/\"><b>"}')$$,
   '22023', null, 'reviewlink met HTML-tekens geweigerd');
+select throws_ok($$select public.admin_set_branding('50000000-0000-0000-0000-00000000000a', '{"stamp_icon":"raket"}')$$,
+  '22023', null, 'onbekend stempel-icoon geweigerd');
 select lives_ok($$select public.admin_set_branding('50000000-0000-0000-0000-00000000000a',
-  '{"website_url":"https://kapper.test","review_url":"https://g.page/r/abc/review","primary_color":"#AA3300","accent_color":"#fff8f0","tagline":"Knippen met liefde","onbekend":"x",
+  '{"website_url":"https://kapper.test","review_url":"https://g.page/r/abc/review","primary_color":"#AA3300","accent_color":"#fff8f0","tagline":"Knippen met liefde","onbekend":"x","stamp_icon":"brood",
     "logo_url":"https://abc.supabase.co/storage/v1/object/public/logos/test5-kapper/logo-1.png",
     "logo_text":{"title":"Testkapper","subtitle":"sinds 1990"}}', 'Gratis knipbeurt + koffie')$$,
   'geldige huisstijl wordt bewaard');
@@ -59,6 +61,8 @@ select is((select branding ->> 'primary_color' from public.merchants where id = 
   '#aa3300', 'kleur bewaard (kleine letters)');
 select is((select (branding ->> 'website_url') || ' ' || (branding ->> 'review_url') from public.merchants where id = '50000000-0000-0000-0000-00000000000a'),
   'https://kapper.test https://g.page/r/abc/review', 'links naar website en reviews bewaard');
+select is((select branding ->> 'stamp_icon' from public.merchants where id = '50000000-0000-0000-0000-00000000000a'),
+  'brood', 'stempel-icoon bewaard');
 select ok(not ((select branding from public.merchants where id = '50000000-0000-0000-0000-00000000000a') ? 'onbekend'),
   'onbekende velden worden niet bewaard');
 select is((select branding ->> 'wallet_logo_url' from public.merchants where id = '50000000-0000-0000-0000-00000000000a'),
