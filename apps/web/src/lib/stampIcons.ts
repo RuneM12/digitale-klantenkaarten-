@@ -99,4 +99,99 @@ export const STAMP_ICONS: Record<string, StampIcon> = {
     filled: "<path fill='currentColor' d='M50 47C62 47 75 62 75 73C75 83 66 86 59 83Q50 79 41 83C34 86 25 83 25 73C25 62 38 47 50 47Z'/><ellipse fill='currentColor' cx='78' cy='46' rx='8' ry='10.5' transform='rotate(25 78 46)'/><ellipse fill='currentColor' cx='61' cy='26' rx='8.5' ry='12' transform='rotate(8 61 26)'/><g transform='matrix(-1 0 0 1 100 0)'><ellipse fill='currentColor' cx='78' cy='46' rx='8' ry='10.5' transform='rotate(25 78 46)'/><ellipse fill='currentColor' cx='61' cy='26' rx='8.5' ry='12' transform='rotate(8 61 26)'/></g><path fill='none' stroke='var(--detail)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' d='M36 70Q39 61 47 57'/>",
     outline: "<path d='M50 47C62 47 75 62 75 73C75 83 66 86 59 83Q50 79 41 83C34 86 25 83 25 73C25 62 38 47 50 47Z'/><ellipse cx='78' cy='46' rx='8' ry='10.5' transform='rotate(25 78 46)'/><ellipse cx='61' cy='26' rx='8.5' ry='12' transform='rotate(8 61 26)'/><g transform='matrix(-1 0 0 1 100 0)'><ellipse cx='78' cy='46' rx='8' ry='10.5' transform='rotate(25 78 46)'/><ellipse cx='61' cy='26' rx='8.5' ry='12' transform='rotate(8 61 26)'/></g>",
   },
+  cupcake: {
+    label: "Cupcake", use: "Taartenwinkel", group: "Eten en drinken",
+    filled: "<g transform='translate(0 3)'><circle fill='currentColor' cx='50' cy='9' r='5.5'/><path fill='currentColor' d='M24 48C14 46 15 33 25 33C24 24 34 20 40 24C41 14 59 14 60 24C66 20 76 24 75 33C85 33 86 46 76 48Z'/><path fill='currentColor' d='M26 54H74L67 83Q66 87 62 87H38Q34 87 33 83Z'/><path fill='none' stroke='var(--detail)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' d='M31 40Q46 43 58 33'/><path fill='none' stroke='var(--detail)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' d='M42 64L44 78M58 64L56 78'/></g>",
+    outline: "<g transform='translate(0 3)'><circle cx='50' cy='9' r='5'/><path d='M24 48C14 46 15 33 25 33C24 24 34 20 40 24C41 14 59 14 60 24C66 20 76 24 75 33C85 33 86 46 76 48Z'/><path d='M26 54H74L67 83Q66 87 62 87H38Q34 87 33 83Z'/><path d='M42 64L44 78M58 64L56 78'/></g>",
+  },
+  donut: {
+    label: "Donut", use: "Donutzaak", group: "Eten en drinken",
+    filled: "<circle fill='none' stroke='currentColor' stroke-width='25' cx='50' cy='50' r='24.5'/><path fill='none' stroke='var(--detail)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' d='M50 23L56 27M72 34L70 41M76 57L70 61M55 72L48 76M30 66L34 72M23 44L29 47M35 28L36 34'/>",
+    outline: "<circle cx='50' cy='50' r='37'/><circle cx='50' cy='50' r='12'/><path d='M50 23L56 27M72 34L70 41M76 57L70 61M55 72L48 76M30 66L34 72M23 44L29 47M35 28L36 34'/>",
+  },
+  bubbletea: {
+    label: "Bubble tea", use: "Bubbleteabar", group: "Eten en drinken",
+    filled: "<path fill='currentColor' d='M27 37H73L67 82Q66 88 60 88H40Q34 88 33 82Z'/><rect fill='currentColor' x='21' y='25' width='58' height='8' rx='4'/><path fill='none' stroke='currentColor' stroke-width='6' stroke-linecap='round' stroke-linejoin='round' d='M53 22L58 8'/><path fill='none' stroke='var(--detail)' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' d='M36 48Q43 44 50 48T64 48'/><circle fill='var(--detail)' cx='41' cy='77' r='3.7'/><circle fill='var(--detail)' cx='50' cy='80' r='3.7'/><circle fill='var(--detail)' cx='59' cy='77' r='3.7'/><circle fill='var(--detail)' cx='45.5' cy='68' r='3.7'/><circle fill='var(--detail)' cx='54.5' cy='68' r='3.7'/>",
+    outline: "<path d='M27 37H73L67 82Q66 88 60 88H40Q34 88 33 82Z'/><rect x='21' y='26' width='58' height='8' rx='4'/><path d='M53 25L58 9'/><circle cx='42' cy='77' r='2.6'/><circle cx='50' cy='80' r='2.6'/><circle cx='58' cy='77' r='2.6'/>",
+  },
+  sushi: {
+    label: "Sushi", use: "Sushibar", group: "Eten en drinken",
+    filled: "<path fill='currentColor' d='M11 46C15 29 36 24 54 25C75 26 88 35 89 47C89 53 83 54 78 52C62 45 38 45 22 53C16 56 10 53 11 46Z'/><path fill='currentColor' d='M20 60C36 51 64 51 80 59C86 62 86 75 79 77C62 82 38 82 21 77C14 75 14 63 20 60Z'/><path fill='none' stroke='var(--detail)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' d='M33 32L26 44M50 30L44 42M66 31L61 42'/>",
+    outline: "<path d='M11 46C15 29 36 24 54 25C75 26 88 35 89 47C89 53 83 54 78 52C62 45 38 45 22 53C16 56 10 53 11 46Z'/><path d='M20 60C36 51 64 51 80 59C86 62 86 75 79 77C62 82 38 82 21 77C14 75 14 63 20 60Z'/><path d='M35 31L30 43M52 29L48 41M69 32L65 42'/>",
+  },
+  noedels: {
+    label: "Noedels", use: "Wok, ramen", group: "Eten en drinken",
+    filled: "<path fill='currentColor' d='M13 50H87C87 66 77 76 67 80V84Q67 88 63 88H37Q33 88 33 84V80C23 76 13 66 13 50Z'/><path fill='currentColor' d='M18 44C17 34 24 30 29 31C32 23 44 23 47 31C53 30 59 35 57 44Z'/><path fill='none' stroke='var(--detail)' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round' d='M26 40Q28 35 33 36M37 39Q38 31 45 34'/><path fill='none' stroke='currentColor' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' d='M64 44L80 11M74 44L91 17'/><path fill='none' stroke='var(--detail)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' d='M28 62Q33.5 57 39 62T50 62T61 62T72 62'/>",
+    outline: "<path d='M13 50H87C87 66 77 76 67 80V84Q67 88 63 88H37Q33 88 33 84V80C23 76 13 66 13 50Z'/><path d='M18 44C17 34 24 30 29 31C32 23 44 23 47 31C53 30 59 35 57 44Z'/><path d='M27 41Q28 36 33 37M38 40Q39 32 45 35'/><path d='M63 44L79 12M73 44L90 17'/>",
+  },
+  vis: {
+    label: "Vis", use: "Viswinkel", group: "Eten en drinken",
+    filled: "<path fill='currentColor' d='M11 50C24 29 49 26 68 45L84 33Q90 31 88 38Q84 50 88 62Q90 69 84 67L68 55C49 74 24 71 11 50Z'/><circle fill='var(--detail)' cx='29' cy='46' r='3.8'/><path fill='none' stroke='var(--detail)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' d='M42 38Q49 50 42 62M56 44Q60 50 56 56'/>",
+    outline: "<path d='M11 50C24 29 49 26 68 45L84 33Q90 31 88 38Q84 50 88 62Q90 69 84 67L68 55C49 74 24 71 11 50Z'/><path d='M43 38Q49 50 43 62'/><circle cx='30' cy='46' r='1.8'/>",
+  },
+  kaas: {
+    label: "Kaas", use: "Kaaswinkel", group: "Eten en drinken",
+    filled: "<path fill='currentColor' d='M12 47L60 19Q84 23 88 43V47Z'/><path fill='currentColor' d='M12 53H88V77Q88 81 84 81H16Q12 81 12 77Z'/><circle fill='var(--detail)' cx='29' cy='67' r='5.5'/><circle fill='var(--detail)' cx='52' cy='64' r='4'/><circle fill='var(--detail)' cx='71' cy='69' r='6'/><circle fill='var(--detail)' cx='62' cy='34' r='4.5'/>",
+    outline: "<path d='M12 47L60 19Q84 23 88 43V47Z'/><path d='M12 53H88V77Q88 81 84 81H16Q12 81 12 77Z'/><circle cx='30' cy='67' r='5'/><circle cx='68' cy='67' r='6'/><circle cx='62' cy='35' r='4'/>",
+  },
+  wijn: {
+    label: "Wijn", use: "Wijnbar", group: "Eten en drinken",
+    filled: "<path fill='currentColor' d='M30 11H70C75 36 68 56 50 56S25 36 30 11Z'/><path fill='none' stroke='currentColor' stroke-width='6' stroke-linecap='round' stroke-linejoin='round' d='M50 56V86M34 87H66'/><path fill='none' stroke='var(--detail)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' d='M34 30Q42 25 50 30T66 30'/>",
+    outline: "<path d='M30 11H70C75 36 68 56 50 56S25 36 30 11Z'/><path d='M50 57V87M34 87H66'/><path d='M29 30Q39 25 50 30T71 30'/>",
+  },
+  cocktail: {
+    label: "Cocktail", use: "Cocktailbar", group: "Eten en drinken",
+    filled: "<path fill='currentColor' d='M15 27H85L53 61Q50 64 47 61Z'/><path fill='none' stroke='currentColor' stroke-width='6' stroke-linecap='round' stroke-linejoin='round' d='M50 60V86M34 87H66'/><path fill='none' stroke='currentColor' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' d='M60 23L67 9H77'/><path fill='none' stroke='var(--detail)' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' d='M34 37H66'/><circle fill='var(--detail)' cx='50' cy='47' r='4.2'/>",
+    outline: "<path d='M15 27H85L53 61Q50 64 47 61Z'/><path d='M50 63V87M34 87H66'/><path d='M60 26L67 10H77'/><path d='M28 40H72'/>",
+  },
+  lippenstift: {
+    label: "Lippenstift", use: "Make-up", group: "Verzorging",
+    filled: "<path fill='currentColor' d='M38 39V25Q38 19 43 17L57 10Q62 9 62 14V39Z'/><path fill='currentColor' d='M30 62H70V84Q70 88 66 88H34Q30 88 30 84Z'/><rect fill='currentColor' x='35' y='44' width='30' height='13' rx='2'/><path fill='none' stroke='var(--detail)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' d='M46 33V27M39 71V79'/>",
+    outline: "<path d='M38 39V25Q38 19 43 17L57 10Q62 9 62 14V39Z'/><path d='M30 62H70V84Q70 88 66 88H34Q30 88 30 84Z'/><rect x='35' y='44' width='30' height='13' rx='2'/>",
+  },
+  snor: {
+    label: "Snor en hoed", use: "Barbier", group: "Verzorging",
+    filled: "<path fill='currentColor' d='M31 34C30 15 38 10 50 10S70 15 69 34Z'/><path fill='currentColor' d='M50 58C55 47 69 47 75 57C79 63 86 62 91 56C91 74 78 82 66 79C58 77 53 72 50 67C47 72 42 77 34 79C22 82 9 74 9 56C14 62 21 63 25 57C31 47 45 47 50 58Z'/><path fill='none' stroke='currentColor' stroke-width='7' stroke-linecap='round' stroke-linejoin='round' d='M19 38H81'/><path fill='none' stroke='var(--detail)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' d='M35 28H65'/>",
+    outline: "<path d='M31 34C30 15 38 10 50 10S70 15 69 34Z'/><path d='M50 58C55 47 69 47 75 57C79 63 86 62 91 56C91 74 78 82 66 79C58 77 53 72 50 67C47 72 42 77 34 79C22 82 9 74 9 56C14 62 21 63 25 57C31 47 45 47 50 58Z'/><path d='M18 38H82'/><path d='M32 27H68'/>",
+  },
+  stenen: {
+    label: "Warme stenen", use: "Massage", group: "Verzorging",
+    filled: "<ellipse fill='currentColor' cx='50' cy='78' rx='35' ry='11'/><ellipse fill='currentColor' cx='50' cy='54.5' rx='26' ry='9.5'/><ellipse fill='currentColor' cx='50' cy='35' rx='17' ry='7.5'/><path fill='currentColor' d='M50 23C49 13 57 7 69 7C70 18 62 25 50 23Z'/><path fill='none' stroke='var(--detail)' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' d='M27 76Q32 72 39 71.5M34 52.5Q38 50 43 49.5'/>",
+    outline: "<ellipse cx='50' cy='78' rx='35' ry='11'/><ellipse cx='50' cy='54.5' rx='26' ry='9.5'/><ellipse cx='50' cy='35' rx='17' ry='7.5'/><path d='M50 23C49 13 57 7 69 7C70 18 62 25 50 23Z'/>",
+  },
+  padel: {
+    label: "Padel", use: "Padel, tennis", group: "Sport en beweging",
+    filled: "<g transform='rotate(35 50 50)'><ellipse fill='currentColor' cx='50' cy='37' rx='25' ry='28'/><path fill='currentColor' d='M35 57L45 73H55L65 57Z'/><rect fill='currentColor' x='44.5' y='64' width='11' height='30' rx='4'/><circle fill='var(--detail)' cx='40' cy='26' r='3'/><circle fill='var(--detail)' cx='50' cy='26' r='3'/><circle fill='var(--detail)' cx='60' cy='26' r='3'/><circle fill='var(--detail)' cx='40' cy='37' r='3'/><circle fill='var(--detail)' cx='50' cy='37' r='3'/><circle fill='var(--detail)' cx='60' cy='37' r='3'/><circle fill='var(--detail)' cx='50' cy='48' r='3'/></g><circle fill='currentColor' cx='79' cy='77' r='8'/>",
+    outline: "<g transform='rotate(35 50 50)'><ellipse cx='50' cy='37' rx='25' ry='28'/><path d='M44.5 65V88Q44.5 92 48 92H52Q55.5 92 55.5 88V65'/><circle cx='40' cy='26' r='1.2'/><circle cx='50' cy='26' r='1.2'/><circle cx='60' cy='26' r='1.2'/><circle cx='40' cy='37' r='1.2'/><circle cx='50' cy='37' r='1.2'/><circle cx='60' cy='37' r='1.2'/><circle cx='50' cy='48' r='1.2'/></g><circle cx='79' cy='77' r='8'/>",
+  },
+  fiets: {
+    label: "Fiets", use: "Fietsenwinkel", group: "Sport en beweging",
+    filled: "<circle fill='none' stroke='currentColor' stroke-width='6' cx='24' cy='65' r='15.5'/><circle fill='none' stroke='currentColor' stroke-width='6' cx='76' cy='65' r='15.5'/><path fill='none' stroke='currentColor' stroke-width='5.5' stroke-linecap='round' stroke-linejoin='round' d='M25 65L39 39H65L50 65H25M39 39L50 65M36 31L39 39M65 39L76 65M65 39L61 27H71'/><path fill='none' stroke='currentColor' stroke-width='6.5' stroke-linecap='round' stroke-linejoin='round' d='M29 30H43'/><circle fill='var(--detail)' cx='24' cy='65' r='3.4'/><circle fill='var(--detail)' cx='76' cy='65' r='3.4'/><circle fill='var(--detail)' cx='50' cy='65' r='3.4'/>",
+    outline: "<circle cx='24' cy='65' r='17'/><circle cx='76' cy='65' r='17'/><path d='M25 65L39 39H65L50 65H25M39 39L50 65M36 31L39 39M65 39L76 65M65 39L61 27H71'/><path d='M29 30H43'/>",
+  },
+  auto: {
+    label: "Auto", use: "Carwash, garage", group: "Andere zaken",
+    filled: "<path fill='currentColor' d='M9 62Q9 52 19 50L29 48L39 33Q42 29 47 29H62Q67 29 70 33L80 48Q91 50 91 60V68Q91 72 87 72H13Q9 72 9 68Z'/><path fill='var(--detail)' d='M39 48L46 37H53V48Z'/><path fill='var(--detail)' d='M59 48V37H62L69 48Z'/><circle fill='var(--detail)' cx='29' cy='72' r='12'/><circle fill='currentColor' cx='29' cy='72' r='9'/><circle fill='var(--detail)' cx='29' cy='72' r='3.4'/><circle fill='var(--detail)' cx='71' cy='72' r='12'/><circle fill='currentColor' cx='71' cy='72' r='9'/><circle fill='var(--detail)' cx='71' cy='72' r='3.4'/><circle fill='currentColor' cx='20' cy='31' r='5.5'/><circle fill='currentColor' cx='31' cy='18' r='3.8'/><circle fill='currentColor' cx='83' cy='27' r='4.5'/>",
+    outline: "<path d='M18 72H13Q9 72 9 68V62Q9 52 19 50L29 48L39 33Q42 29 47 29H62Q67 29 70 33L80 48Q91 50 91 60V68Q91 72 87 72H82M40 72H60'/><path d='M31 48H78M55 30V48'/><circle cx='29' cy='72' r='9'/><circle cx='71' cy='72' r='9'/><circle cx='20' cy='31' r='5.5'/><circle cx='31' cy='18' r='3.8'/><circle cx='83' cy='27' r='4.5'/>",
+  },
+  tshirt: {
+    label: "T-shirt", use: "Kledingwinkel", group: "Andere zaken",
+    filled: "<path fill='currentColor' d='M36 15Q50 27 64 15L87 28Q90 30 88 34L81 48Q79 51 76 49L70 46V83Q70 87 66 87H34Q30 87 30 83V46L24 49Q21 51 19 48L12 34Q10 30 13 28Z'/><path fill='none' stroke='var(--detail)' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' d='M39 53H61M39 64H61'/>",
+    outline: "<path d='M36 15Q50 27 64 15L87 28Q90 30 88 34L81 48Q79 51 76 49L70 46V83Q70 87 66 87H34Q30 87 30 83V46L24 49Q21 51 19 48L12 34Q10 30 13 28Z'/><path d='M40 55H60M40 65H60'/>",
+  },
+  ring: {
+    label: "Ring", use: "Juwelier", group: "Andere zaken",
+    filled: "<circle fill='none' stroke='currentColor' stroke-width='7' cx='50' cy='66' r='21.5'/><path fill='currentColor' d='M37 11H63L74 23L50 43L26 23Z'/><path fill='none' stroke='var(--detail)' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round' d='M35 23H65M41 24L50 34L59 24'/>",
+    outline: "<circle cx='50' cy='66' r='25'/><circle cx='50' cy='66' r='18'/><path d='M37 10H63L74 22L50 39L26 22Z'/><path d='M27 22H73'/>",
+  },
+  bril: {
+    label: "Bril", use: "Opticien", group: "Andere zaken",
+    filled: "<path fill='currentColor' d='M10 37H43Q46 37 46 41V50C46 64 39 71 28 71S9 64 9 50V41Q9 37 10 37Z'/><g transform='matrix(-1 0 0 1 100 0)'><path fill='currentColor' d='M10 37H43Q46 37 46 41V50C46 64 39 71 28 71S9 64 9 50V41Q9 37 10 37Z'/></g><path fill='none' stroke='currentColor' stroke-width='6' stroke-linecap='round' stroke-linejoin='round' d='M45 43Q50 38 55 43'/><path fill='none' stroke='var(--detail)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' d='M18 52Q18 46 24 45M64 52Q64 46 70 45'/>",
+    outline: "<path d='M10 37H43Q46 37 46 41V50C46 64 39 71 28 71S9 64 9 50V41Q9 37 10 37Z'/><g transform='matrix(-1 0 0 1 100 0)'><path d='M10 37H43Q46 37 46 41V50C46 64 39 71 28 71S9 64 9 50V41Q9 37 10 37Z'/></g><path d='M46 44Q50 39 54 44'/><path d='M18 53Q18 47 24 46M64 53Q64 47 70 46'/>",
+  },
+  boek: {
+    label: "Boek", use: "Boekhandel", group: "Andere zaken",
+    filled: "<path fill='currentColor' d='M47 29C38 20 24 19 11 22V75C24 72 38 73 47 81Z'/><path fill='none' stroke='var(--detail)' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' d='M21 37Q31 36 38 41M21 50Q31 49 38 54'/><g transform='matrix(-1 0 0 1 100 0)'><path fill='currentColor' d='M47 29C38 20 24 19 11 22V75C24 72 38 73 47 81Z'/><path fill='none' stroke='var(--detail)' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' d='M21 37Q31 36 38 41M21 50Q31 49 38 54'/></g>",
+    outline: "<path d='M47 29C38 20 24 19 11 22V75C24 72 38 73 47 81Z'/><path d='M21 38Q31 37 37 41M21 51Q31 50 37 54'/><g transform='matrix(-1 0 0 1 100 0)'><path d='M47 29C38 20 24 19 11 22V75C24 72 38 73 47 81Z'/><path d='M21 38Q31 37 37 41M21 51Q31 50 37 54'/></g>",
+  },
 };

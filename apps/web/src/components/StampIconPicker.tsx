@@ -17,7 +17,12 @@ export function StampIconPicker({ value, onChange, ...colors }: Colors & {
     </label>
   );
   return (
-    <>
+    <details className="stamp-picker">
+      <summary>
+        <StampIconView icon={value ?? ""} {...colors} />
+        <span>{(value && STAMP_ICONS[value]?.label) || "Vinkje"}</span>
+        <span className="stamp-change">Icoon kiezen</span>
+      </summary>
       <div className="stamp-icons">{option("", "Vinkje", "Standaard")}</div>
       {STAMP_GROUPS.map((group) => (
         <div key={group} role="group" aria-label={group}>
@@ -27,7 +32,7 @@ export function StampIconPicker({ value, onChange, ...colors }: Colors & {
           </div>
         </div>
       ))}
-    </>
+    </details>
   );
 }
 
