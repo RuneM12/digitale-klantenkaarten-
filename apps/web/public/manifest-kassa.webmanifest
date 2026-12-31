@@ -1,7 +1,7 @@
 {
   "id": "/app",
-  "name": "Klantenkaart kassa",
-  "short_name": "Kassa",
+  "name": "Klantenbeheer",
+  "short_name": "Klantenbeheer",
   "description": "Stempelaanvragen goedkeuren en klanten beheren",
   "start_url": "/app",
   "scope": "/",

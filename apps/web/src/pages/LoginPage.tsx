@@ -77,8 +77,8 @@ export function LoginPage({ variant = "zaak" }: Props) {
 
   return (
     <main className="card narrow">
-      <h1>Aanmelden</h1>
-      <p className="muted">Voor handelaars.</p>
+      <h1>Klantenbeheer</h1>
+      <p className="muted">Aanmelden voor handelaars.</p>
       {form}
       <p className="login-foot"><a href="/beheer">Aanmelden beheerder</a></p>
     </main>

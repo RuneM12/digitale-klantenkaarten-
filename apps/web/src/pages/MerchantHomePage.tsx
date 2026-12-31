@@ -100,17 +100,6 @@ function MerchantShell({ merchant }: { merchant: MerchantInfo }) {
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
   }, []);
 
-  // Op het beginscherm krijgt de handelaarsapp een eigen naam en opent ze meteen de kassa
-  useEffect(() => {
-    const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-    const title = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]');
-    if (!manifest || !title) return;
-    const old = [manifest.href, title.content];
-    manifest.href = "/manifest-kassa.webmanifest";
-    title.content = "Kassa";
-    return () => { [manifest.href, title.content] = old; };
-  }, []);
-
   const color = merchant.branding.primary_color ?? "#334155";
 
   return (
