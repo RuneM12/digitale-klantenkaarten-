@@ -35,7 +35,7 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 
 **Stap 3 (klantfiche, correcties en medewerkers)** is klaar:
 
-- Klantenlijst met zoeken en sorteren (ook op eerstvolgende verjaardag). Tik op een klant voor de fiche: gegevens, verjaardag, stempelkaart, tegoed en geschiedenis.
+- Klantenlijst met zoeken en sorteren (ook op eerstvolgende verjaardag). Tik op een klant voor de fiche: gegevens, verjaardag, stempels, tegoed en geschiedenis.
 - Gegevens aanpassen, en een klant verwijderen op zijn vraag (privacy).
 - Stempels corrigeren met een verplichte reden. Elke correctie komt in het logboek.
 - Logboek: elke stempel, correctie, inwisseling en weigering, met wie het deed.
