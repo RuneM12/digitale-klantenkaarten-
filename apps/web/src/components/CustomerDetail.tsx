@@ -123,7 +123,7 @@ export function CustomerDetail({ merchant, customerId, onClose }: {
         </section>
 
         <section className="card">
-          <h2>Stempelkaart</h2>
+          <h2>Stempels</h2>
           <StampGrid balance={customer.stamp_balance} goal={merchant.stamp_goal} color={color}
                      milestones={tiers.map((t) => t.threshold)} />
           <p className="center-text"><strong>{customer.stamp_balance} van {merchant.stamp_goal}</strong> stempels</p>

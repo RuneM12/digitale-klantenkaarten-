@@ -240,7 +240,7 @@ export function BrandingEditor({ merchant, onClose }: Props) {
         </form>
 
         <div className="branding-preview" aria-label="Voorbeeld">
-          <p className="muted small">Voorbeeld stempelkaart</p>
+          <p className="muted small">Voorbeeld klantenpagina</p>
           <div className="preview-phone" style={{ background: accent }}>
             <PreviewHeader b={b} name={merchant.name} />
             <div className="preview-card">
