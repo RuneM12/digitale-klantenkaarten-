@@ -216,9 +216,9 @@ function AdminDashboard() {
   }
 
   function mailto(l: { merchant: string; email: string; link: string }) {
-    const subject = `Uw toegang tot de digitale klantenkaart van ${l.merchant}`;
+    const subject = `Uw toegang tot Klantenbeheer voor ${l.merchant}`;
     const text =
-      `Beste,\n\nMet deze link komt u binnen in de omgeving van ${l.merchant}. ` +
+      `Beste,\n\nMet deze link komt u binnen in Klantenbeheer, de app waarmee u de klanten en stempels van ${l.merchant} beheert. ` +
       `U kiest er meteen een eigen wachtwoord.\n\n${l.link}\n\n` +
       `De link werkt één keer en is één uur geldig.\n` +
       `Daarna meldt u zich altijd aan via ${APP_ORIGIN}/login met uw e-mailadres en wachtwoord.\n\nMet vriendelijke groeten`;

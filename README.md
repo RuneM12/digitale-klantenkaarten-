@@ -1,4 +1,4 @@
-# Digitale klantenkaarten – loyaliteitsplatform
+# Klantenbeheer – loyaliteitsplatform
 
 Eén platform waarop lokale handelaars hun klantenkaart (stempels of punten), klantenbestand en berichten beheren. Gebouwd door Home by Five.
 

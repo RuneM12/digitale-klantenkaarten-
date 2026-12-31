@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./lib/auth";
 import { LoginPage } from "./pages/LoginPage";
 import { SetPasswordPage } from "./pages/SetPasswordPage";
@@ -15,7 +16,25 @@ function RequireLogin({ children, loginPath = "/login" }: { children: ReactNode;
   return <>{children}</>;
 }
 
+// De app van de zaak en het beheer heten "Klantenbeheer". De klantenpagina houdt de naam uit
+// index.html ("Klantenkaart"): die ziet de klant op zijn beginscherm en in een gedeelde link.
+function useAppName() {
+  const { pathname } = useLocation();
+  const customerPage = pathname.startsWith("/s/");
+  useEffect(() => {
+    const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    const homeTitle = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]');
+    if (customerPage || !manifest || !homeTitle) return;
+    const old = [document.title, manifest.href, homeTitle.content];
+    document.title = "Klantenbeheer";
+    manifest.href = "/manifest-kassa.webmanifest";
+    homeTitle.content = "Klantenbeheer";
+    return () => { [document.title, manifest.href, homeTitle.content] = old; };
+  }, [customerPage]);
+}
+
 export function App() {
+  useAppName();
   return (
     <Routes>
       <Route path="/s/:slug" element={<CustomerPage />} />
