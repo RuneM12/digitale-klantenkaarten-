@@ -7,6 +7,7 @@ import { loadWalletStates, type WalletStates } from "../lib/walletState";
 import { CashierFeed } from "./CashierFeed";
 import { WalletPill } from "./WalletPill";
 import { Scanner } from "./Scanner";
+import { canRequest, canScan } from "../lib/stampMethod";
 import { RequestNotifications } from "./RequestNotifications";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
 
@@ -155,7 +156,8 @@ export function CashierTab({ merchant, onOpenCustomer }: { merchant: MerchantInf
 
       <CashierFeed merchantId={merchant.id} />
 
-      <section className="card">
+      {/* Ook zonder zelf aanvragen: een aanvraag van net voor de wijziging kan nog openstaan */}
+      {(canRequest(merchant) || queue.length > 0) && <section className="card">
         <div className="row-between">
           <h2>Wachtrij</h2>
           <span className={live ? "live on" : "live"}>{live ? "● live" : "○ verbinden…"}</span>
@@ -171,7 +173,7 @@ export function CashierTab({ merchant, onOpenCustomer }: { merchant: MerchantInf
             ))}
           </ul>
         )}
-      </section>
+      </section>}
 
       <ManualLookup merchantId={merchant.id} euroPerStamp={merchant.euro_per_stamp} onFlash={setFlash} onRedeem={redeem} onGift={giveGift} />
     </div>
@@ -351,9 +353,11 @@ function ScanCard({ merchant, queue, onFlash, onRedeem, onGift, onApprove, onOpe
   return (
     <>
       {scanning && <Scanner onCustomer={open} onClose={() => setScanning(false)} />}
-      <button className="big scan-button" onClick={() => { onFlash(null); setScanning(true); }}>
-        {customer ? "Volgende klant scannen" : "Scan klant"}
-      </button>
+      {canScan(merchant) && (
+        <button className="big scan-button" onClick={() => { onFlash(null); setScanning(true); }}>
+          {customer ? "Volgende klant scannen" : "Scan klant"}
+        </button>
+      )}
       {customer && (
         <section className="card scanned" aria-label="Gescande klant">
           <div className="row-between">

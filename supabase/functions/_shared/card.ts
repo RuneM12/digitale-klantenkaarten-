@@ -11,6 +11,9 @@ export const POWERED_BY = "Powered by Loyaal";
  */
 export const cardQr = (customerId: string) => `${APP_URL}/k/${customerId}`;
 
+/** Kiest de zaak enkel voor "klant vraagt zelf aan", dan staat er geen QR-code op de kaart (zie 0030). */
+export const hasQr = (m: { stamp_method?: string }) => m.stamp_method !== "request";
+
 /** Met een kaartfoto krijgt de zaak de indeling foto, emoji-stempels, QR-code. Zonder foto blijft de getekende stempelrij. */
 export const hasPhoto = (m: CardMerchant) => Boolean(m.branding.card_photo_url);
 

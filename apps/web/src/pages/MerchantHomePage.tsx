@@ -1,3 +1,4 @@
+import type { StampMethod } from "../lib/stampMethod";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { signOut, useAuth } from "../lib/auth";
@@ -20,6 +21,7 @@ export type MerchantInfo = {
   staff_mode: boolean;
   /** mag deze zaak meldingen krijgen bij een nieuwe aanvraag? (instelling van de platformbeheerder) */
   request_push: boolean;
+  stamp_method: StampMethod;
   /** 1 stempel per volle schijf van dit bedrag; null = de kassa kiest zelf het aantal */
   euro_per_stamp: number | null;
 };
@@ -51,7 +53,7 @@ export function MerchantHomePage() {
 
       const { data, error } = await supabase
         .from("merchants")
-        .select("id, slug, name, is_demo, branding, stamp_goal, staff_mode, request_push, euro_per_stamp")
+        .select("id, slug, name, is_demo, branding, stamp_goal, staff_mode, request_push, stamp_method, euro_per_stamp")
         .eq("slug", slug)
         .maybeSingle();
       if (error || !data) {

@@ -19,7 +19,7 @@ export function asAdmin(): SupabaseClient {
 
 export async function loadMerchant(admin: SupabaseClient, id: string): Promise<Merchant> {
   const { data, error } = await admin.from("merchants")
-    .select("id, slug, name, stamp_goal, near_reward_threshold, euro_per_stamp, branding").eq("id", id).single();
+    .select("id, slug, name, stamp_goal, near_reward_threshold, euro_per_stamp, stamp_method, branding").eq("id", id).single();
   if (error) throw new Error("Zaak niet gevonden");
   const { data: tiers, error: tiersError } = await admin.rpc("reward_tiers", { p_merchant_id: id });
   if (tiersError) throw tiersError;

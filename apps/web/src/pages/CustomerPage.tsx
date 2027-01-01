@@ -13,6 +13,7 @@ import { OfferCard } from "../components/OfferCard";
 import type { Offer } from "../lib/offer";
 import { CustomerQr, PassCard } from "../components/PassCard";
 import { cardQr } from "../lib/cardQr";
+import { canRequest, canScan, type StampMethod } from "../lib/stampMethod";
 import { WalletAndNotifications } from "../components/WalletAndNotifications";
 
 type Merchant = {
@@ -25,6 +26,7 @@ type Merchant = {
   rewards: { threshold: number; title: string }[];
   welcome_gift: string | null;
   euro_per_stamp: number | null;
+  stamp_method?: StampMethod;
   branding: PageBranding;
   customer_page?: CustomerPageSettings;
 };
@@ -109,12 +111,13 @@ export function CustomerPage() {
   // De QR-code op de kaart: de zaak scant ze en geeft zo de stempels (zie docs/decisions/0028).
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const hasCard = Boolean(card);
+  const showQr = hasCard && Boolean(merchant && canScan(merchant));
   useEffect(() => {
-    if (!hasCard) return;
+    if (!showQr) return;
     customerRpc("customer_wallet_info", { p_slug: slug }).then(({ data }) => {
       if (data?.customer_id) setQrUrl(cardQr(data.customer_id, window.location.origin));
     });
-  }, [hasCard, slug]);
+  }, [showQr, slug]);
 
   // Scant de zaak de QR-code terwijl deze pagina openstaat, dan verschijnt de nieuwe stand vanzelf (de eerste vijf minuten).
   const pending = card?.pending_request_id;
@@ -274,7 +277,7 @@ export function CustomerPage() {
                 <p><strong>Wacht op bevestiging aan de kassa…</strong></p>
                 <p className="muted small">Laat deze pagina open staan.</p>
               </section>
-            ) : (
+            ) : canRequest(merchant) && (
               <button className="big" style={{ background: color }} disabled={busy !== false} onClick={onRequest}>
                 {busy === "retrying" ? "Trage verbinding, nog even…" : busy ? "Bezig…" : "Stempel aanvragen"}
               </button>

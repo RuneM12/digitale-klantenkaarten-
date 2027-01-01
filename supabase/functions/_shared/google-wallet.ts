@@ -4,7 +4,7 @@
 
 import { APP_URL } from "./app-url.ts";
 import { quoteOfTheDay } from "./quotes.ts";
-import { cardQr, hasPhoto, POWERED_BY, stampRow } from "./card.ts";
+import { cardQr, hasPhoto, hasQr, POWERED_BY, stampRow } from "./card.ts";
 import { howToSave, nextTier, readyText, toGoText, type Tier } from "./rewards.ts";
 
 export { APP_URL };
@@ -22,6 +22,8 @@ export type Merchant = {
   near_reward_threshold: number;
   /** 1 stempel per volle schijf van dit bedrag; null = de kassa kiest zelf. */
   euro_per_stamp?: number | null;
+  /** Hoe de klant zijn stempels krijgt: request, scan of both (zie 0030). */
+  stamp_method?: string;
   /** Beloningen van laag naar hoog; de laatste hoort bij de volle kaart. */
   tiers?: Tier[];
   branding: {
@@ -145,7 +147,7 @@ export function cardState(m: Merchant, c: Customer) {
   const toGo = next.threshold - c.stamp_balance;
   const ready = readyText(c);
   return {
-    barcode: { type: "QR_CODE", value: cardQr(c.id), alternateText: POWERED_BY },
+    ...(hasQr(m) ? { barcode: { type: "QR_CODE", value: cardQr(c.id), alternateText: POWERED_BY } } : {}),
     loyaltyPoints: {
       label: "Stempels",
       balance: { string: `${c.stamp_balance} / ${m.stamp_goal}` },
@@ -248,9 +250,9 @@ export async function isSaved(c: Customer): Promise<boolean> {
 
 /** Werkt het saldo op de kaart bij. Geeft false als de klant de kaart (nog) niet bewaarde. */
 export async function updateObject(m: Merchant, c: Customer): Promise<boolean> {
-  // Zonder website: null, zodat een oude knop van de kaart verdwijnt.
+  // Zonder website of QR-code: null, zodat de oude van de kaart verdwijnt.
   const res = await walletApi("PATCH", `/loyaltyObject/${encodeURIComponent(objectId(c))}`,
-    { appLinkData: null, ...cardState(m, c) });
+    { appLinkData: null, barcode: null, ...cardState(m, c) });
   if (res.status === 404) return false;
   if (!res.ok) throw new Error(`Kaart bijwerken mislukt (${res.status}): ${(await res.text()).slice(0, 200)}`);
   return true;
