@@ -5,6 +5,7 @@ import { loadGifts, loadRewards, type OpenReward } from "../lib/gift";
 import { closeRequestNotifications } from "../lib/push";
 import { loadWalletStates, type WalletStates } from "../lib/walletState";
 import { CashierFeed } from "./CashierFeed";
+import { RewardsToGive } from "./RewardsToGive";
 import { WalletPill } from "./WalletPill";
 import { Scanner } from "./Scanner";
 import { RequestNotifications } from "./RequestNotifications";
@@ -62,6 +63,7 @@ export function CashierTab({ merchant, onOpenCustomer }: { merchant: MerchantInf
   const [wallets, setWallets] = useState<WalletStates | null>(null);
   const [flash, setFlash] = useState<Flash>(null);
   const [live, setLive] = useState(false);
+  const [given, setGiven] = useState(0); // telt mee wat gegeven is, zodat alle lijsten in de kassa mee veranderen
   const known = useRef<Set<string> | null>(null);
 
   const loadQueue = useCallback(async () => {
@@ -116,6 +118,7 @@ export function CashierTab({ merchant, onOpenCustomer }: { merchant: MerchantInf
     const { data, error } = await rpc<{ gift: string }>("give_welcome_gift", { p_customer_id: c.id });
     setFlash(error || !data ? { kind: "error", text: error ?? "Er liep iets mis." }
                             : { kind: "success", text: `${c.first_name}: ${data.gift} meegegeven.` });
+    setGiven((n) => n + 1);
     loadQueue();
   }
 
@@ -138,6 +141,7 @@ export function CashierTab({ merchant, onOpenCustomer }: { merchant: MerchantInf
     });
     setFlash(error || !data ? { kind: "error", text: error ?? "Er liep iets mis." }
                    : { kind: "success", text: `${customer.first_name}: ${data.reward_title} ingewisseld.` });
+    setGiven((n) => n + 1);
     loadQueue();
   };
 
@@ -150,8 +154,10 @@ export function CashierTab({ merchant, onOpenCustomer }: { merchant: MerchantInf
         </div>
       )}
 
-      <ScanCard merchant={merchant} queue={queue} onFlash={setFlash} onRedeem={redeem} onGift={giveGift}
+      <ScanCard merchant={merchant} given={given} queue={queue} onFlash={setFlash} onRedeem={redeem} onGift={giveGift}
                 onApprove={approve} onOpenCustomer={onOpenCustomer} />
+
+      <RewardsToGive merchantId={merchant.id} refresh={flash} onRedeem={redeem} onGift={giveGift} />
 
       <CashierFeed merchantId={merchant.id} />
 
@@ -173,7 +179,7 @@ export function CashierTab({ merchant, onOpenCustomer }: { merchant: MerchantInf
         )}
       </section>
 
-      <ManualLookup merchantId={merchant.id} euroPerStamp={merchant.euro_per_stamp} onFlash={setFlash} onRedeem={redeem} onGift={giveGift} />
+      <ManualLookup merchantId={merchant.id} given={given} euroPerStamp={merchant.euro_per_stamp} onFlash={setFlash} onRedeem={redeem} onGift={giveGift} />
     </div>
   );
 }
@@ -292,8 +298,9 @@ function QueueRow({ item, euroPerStamp, rewards, gift, wallets, onApprove, onRej
 type ScannedCustomer = QueueItem["customer"] & { last_visit_at: string | null };
 
 // De gewone manier aan de kassa: de klant toont zijn kaart, de zaak scant de QR-code en geeft stempels (zie 0028).
-function ScanCard({ merchant, queue, onFlash, onRedeem, onGift, onApprove, onOpenCustomer }: {
+function ScanCard({ merchant, given, queue, onFlash, onRedeem, onGift, onApprove, onOpenCustomer }: {
   merchant: MerchantInfo;
+  given: number;
   queue: QueueItem[];
   onFlash: (f: Flash) => void;
   onRedeem: Redeem;
@@ -333,14 +340,27 @@ function ScanCard({ merchant, queue, onFlash, onRedeem, onGift, onApprove, onOpe
     open(id);
   }, [open]);
 
-  async function award(given: Award) {
+  // Elders in de kassa iets als gegeven aangeduid? Dan hier ook weg.
+  const openId = customer?.id;
+  useEffect(() => {
+    if (!given || !openId) return;
+    let current = true;
+    Promise.all([loadGifts([openId]), loadRewards([openId])]).then(([gifts, rewards]) => {
+      if (!current) return;
+      setGift(gifts.get(openId));
+      setRewards(rewards.get(openId) ?? []);
+    });
+    return () => { current = false; };
+  }, [given, openId]);
+
+  async function award(picked: Award) {
     if (!customer || busy) return;
     setBusy(true);
     // Vroeg de klant ook zelf al een stempel aan? Dan die aanvraag goedkeuren, zodat ze niet blijft openstaan.
     const request = queue.find((i) => i.customer.id === customer.id);
-    if (request) await onApprove(request, given);
+    if (request) await onApprove(request, picked);
     else {
-      const { data, error } = await rpc<AwardResult>("award_stamps", { p_customer_id: customer.id, ...awardParams(given) });
+      const { data, error } = await rpc<AwardResult>("award_stamps", { p_customer_id: customer.id, ...awardParams(picked) });
       onFlash(error || !data ? { kind: "error", text: awardError(error) }
                              : { kind: "success", text: resultText(customer.first_name, data) });
     }
@@ -368,8 +388,8 @@ function ScanCard({ merchant, queue, onFlash, onRedeem, onGift, onApprove, onOpe
             <legend className="visually-hidden">Stempels geven</legend>
             <CountButtons euroPerStamp={merchant.euro_per_stamp} onPick={award} />
           </fieldset>
-          <RewardTags rewards={rewards} onRedeem={(r) => onRedeem(customer, r).then(() => open(customer.id))} />
-          {gift && <GiftTag title={gift} onGive={() => onGift(customer).then(() => open(customer.id))} />}
+          <RewardTags rewards={rewards} onRedeem={(r) => onRedeem(customer, r)} />
+          {gift && <GiftTag title={gift} onGive={() => onGift(customer)} />}
           <button className="secondary" onClick={() => onOpenCustomer(customer.id)}>Volledige klantfiche openen</button>
         </section>
       )}
@@ -378,8 +398,9 @@ function ScanCard({ merchant, queue, onFlash, onRedeem, onGift, onApprove, onOpe
 }
 
 // Klant zonder gsm of zonder internet: opzoeken op naam of e-mail en manueel stempels geven.
-function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
+function ManualLookup({ merchantId, given, euroPerStamp, onFlash, onRedeem, onGift }: {
   merchantId: string;
+  given: number;
   euroPerStamp: number | null;
   onFlash: (f: Flash) => void;
   onRedeem: Redeem;
@@ -417,11 +438,11 @@ function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
   useEffect(() => {
     const t = window.setTimeout(() => search(term), 250);
     return () => window.clearTimeout(t);
-  }, [term, search]);
+  }, [term, search, given]);
 
-  async function award(c: FoundCustomer, given: Award) {
+  async function award(c: FoundCustomer, picked: Award) {
     const { data, error } = await rpc<AwardResult>("award_stamps", {
-      p_customer_id: c.id, ...awardParams(given), ...(noWifi ? { p_no_wifi: true } : {}),
+      p_customer_id: c.id, ...awardParams(picked), ...(noWifi ? { p_no_wifi: true } : {}),
     });
     // Geldt voor één klant: daarna weer uit.
     if (!error) setNoWifi(false);
@@ -447,8 +468,8 @@ function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
               <div>
                 <strong>{c.first_name} {c.last_name ?? ""}</strong> <WalletPill states={wallets} customerId={c.id} />
                 <div className="muted small">{c.email ?? "geen e-mail"} · {c.stamp_balance} stempels</div>
-                <RewardTags rewards={rewards.get(c.id)} onRedeem={(r) => onRedeem(c, r).then(() => search(term))} />
-                {gifts.has(c.id) && <GiftTag title={gifts.get(c.id)!} onGive={() => onGift(c).then(() => search(term))} />}
+                <RewardTags rewards={rewards.get(c.id)} onRedeem={(r) => onRedeem(c, r)} />
+                {gifts.has(c.id) && <GiftTag title={gifts.get(c.id)!} onGive={() => onGift(c)} />}
               </div>
               <div className="queue-actions"><CountButtons euroPerStamp={euroPerStamp} onPick={(a) => award(c, a)} /></div>
             </li>

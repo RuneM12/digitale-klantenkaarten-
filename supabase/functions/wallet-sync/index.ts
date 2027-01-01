@@ -8,8 +8,8 @@
 // en onthoudt wat al gemeld is (customer_notify_state). Een melding vertrekt dus nooit twee keer.
 import { json } from "../_shared/cors.ts";
 import { asAdmin, loadCustomer, loadMerchant } from "../_shared/admin.ts";
-import { addMessage, APP_URL, updateObject } from "../_shared/google-wallet.ts";
-import { syncPlan } from "../_shared/rewards.ts";
+import { addMessage, APP_URL, removeRewardMessages, updateObject } from "../_shared/google-wallet.ts";
+import { isRewardMessage, rewardMessageOutdated, syncPlan } from "../_shared/rewards.ts";
 import { sendPush } from "../_shared/push.ts";
 import { loadConfig, pushUpdate } from "../_shared/apple-wallet.ts";
 
@@ -53,7 +53,7 @@ async function sync(admin: ReturnType<typeof asAdmin>, customerId: string) {
   }
 
   // 1b. Apple Wallet-kaart: markeren als gewijzigd (de iPhone haalt ze opnieuw op)
-  const { data: applePass } = await admin.from("wallet_passes").select("customer_id")
+  const { data: applePass } = await admin.from("wallet_passes").select("last_message")
     .eq("customer_id", customerId).eq("platform", "apple").maybeSingle();
   const appleUpdate = async (message?: string) => {
     if (!applePass) return 0;
@@ -85,6 +85,17 @@ async function sync(admin: ReturnType<typeof asAdmin>, customerId: string) {
     if (error) throw error;
   }
   const message = plan.message;
+
+  // 3. Beloning gegeven: ook het oude bericht "U verdiende …" van de kaart halen, zonder melding.
+  if (rewardMessageOutdated(customer, state)) {
+    if (onCard && pass) await removeRewardMessages(pass.object_id);
+    const old = applePass?.last_message;
+    if (old && !message && isRewardMessage(old, old)) {
+      // Enkel als het bericht intussen niet vervangen is (bv. door een aanbieding).
+      await admin.from("wallet_passes").update({ last_message: "" })
+        .eq("customer_id", customerId).eq("platform", "apple").eq("last_message", old);
+    }
+  }
   if (!message) return { ok: true, card: onCard, apple: await appleUpdate(), notified: false };
 
   if (onCard && pass) await addMessage(pass.object_id, message.title, message.body);
