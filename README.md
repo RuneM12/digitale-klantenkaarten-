@@ -55,6 +55,8 @@ De eerste zaak op het platform is de fictieve demozaak **Rune The Baker**, om aa
 
 **Melding bij een nieuwe aanvraag** (optie per zaak, standaard uit): vink ze aan in /admin → Uw zaken. In de kassa zet de zaakvoerder per toestel de meldingen aan. Daarna komt er een melding met het volgnummer en de voornaam, ook als de pagina dicht is (database-trigger `scan_requests_push` → serverfunctie `request-push`). Op een iPhone eerst "Zet op beginscherm". Afmelden zet de meldingen op dat toestel uit. Zie [0010](docs/decisions/0010-melding-nieuwe-aanvraag.md).
 
+**Stempels geven** (keuze per zaak, standaard allebei): in /admin → Uw zaken kiest u of de klant zelf een stempel aanvraagt en de zaak goedkeurt, of de zaak de QR-code op de kaart scant, of allebei. De klantenpagina, de Wallet-kaart en de kassa tonen enkel wat gekozen is. Zie [0030](docs/decisions/0030-stempelmanier-per-zaak.md).
+
 **Welkomstmail** (optie per zaak, standaard uit): zodra een nieuwe klant op "Toevoegen aan Wallet" tikt, krijgt hij één mail in de huisstijl van de zaak (database-trigger `wallet_passes_welcome_mail` → serverfunctie `welcome-mail` → Resend). De tekst staat in `merchant_welcome_mail`. Nodig in Supabase: de secrets `RESEND_API_KEY` en `MAIL_FROM`. Zie [0012](docs/decisions/0012-welkomstmail.md).
 
 **Welkomstcadeau** (per zaak, `merchants.welcome_gift`): een nieuwe klant met een Wallet-kaart heeft één keer een cadeau tegoed. De kassa en de klantfiche tonen het tot iemand op "Meegegeven" tikt; daarna staat het in het logboek. Zie [0013](docs/decisions/0013-welkomstcadeau-kassa.md).

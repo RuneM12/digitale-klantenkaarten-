@@ -37,7 +37,7 @@ Deno.test("een eigen emoji: de laatst getypte, ook samengestelde, geen letters",
 
 Deno.test("Apple: elke kaart heeft een QR-code, enkel de kaart met foto heeft emoji-stempels", () => {
   const a = passJson(cfg, plain, customer, pass), b = passJson(cfg, photo, customer, pass, false, false, true);
-  eq([a.barcodes[0].message, a.barcodes[0].altText], [cardQr(ID), "Powered by Loyaal"]);
+  eq([a.barcodes?.[0].message, a.barcodes?.[0].altText], [cardQr(ID), "Powered by Loyaal"]);
   eq(b.barcodes, a.barcodes);
   eq(a.storeCard.secondaryFields?.[0].key, "naam");
   eq(b.storeCard.secondaryFields, [{ key: "rij", label: "NOG 2 STEMPELS TOT 5 % KORTING", value: "🍔🍔🍔○○○○○○○" }]);
@@ -46,9 +46,18 @@ Deno.test("Apple: elke kaart heeft een QR-code, enkel de kaart met foto heeft em
 });
 
 Deno.test("Google: QR-code altijd, foto en stempelrij enkel met een kaartfoto", () => {
-  eq(cardState(plain, customer).barcode.value, cardQr(ID));
+  eq(cardState(plain, customer).barcode?.value, cardQr(ID));
   eq(cardState(plain, customer).textModulesData.some((t) => t.id === "stempels"), false);
   eq(cardState(photo, customer).textModulesData[0], { id: "stempels", header: "3 van 10 stempels", body: "🍔🍔🍔○○○○○○○" });
   eq("heroImage" in loyaltyClass(plain, "https://x.test"), false);
   eq("heroImage" in loyaltyClass(photo, "https://x.test"), true);
+});
+
+Deno.test("QR-code enkel als de zaak ze scant", () => {
+  for (const [stamp_method, qr] of [["request", false], ["scan", true], ["both", true]] as const) {
+    for (const m of [{ ...plain, stamp_method }, { ...photo, stamp_method }]) {
+      eq("barcodes" in passJson(cfg, m, customer, pass), qr);
+      eq("barcode" in cardState(m, customer), qr);
+    }
+  }
 });

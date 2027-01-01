@@ -12,7 +12,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { APP_URL, type Customer, type Merchant } from "./google-wallet.ts";
 import { belgianDate, quoteOfTheDay } from "./quotes.ts";
 import { bodyOf, fullDate, shortDate } from "./offer.ts";
-import { cardQr, hasPhoto, POWERED_BY, stampRow } from "./card.ts";
+import { cardQr, hasPhoto, hasQr, POWERED_BY, stampRow } from "./card.ts";
 import { type IconShape, STAMP_SHAPES } from "./stamp-icons.ts";
 import { howToSave, nextTier, readyText, toGoText } from "./rewards.ts";
 
@@ -234,7 +234,7 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
     foregroundColor: textOn(bg),
     labelColor: accent && /^#[0-9a-f]{6}$/i.test(accent) && contrast(accent, bg) > 2.5 ? rgb(accent, "#B8894F") : textOn(bg),
     sharingProhibited: true,
-    barcodes: [{ format: "PKBarcodeFormatQR", message: cardQr(c.id), messageEncoding: "iso-8859-1", altText: POWERED_BY }],
+    ...(hasQr(m) ? { barcodes: [{ format: "PKBarcodeFormatQR", message: cardQr(c.id), messageEncoding: "iso-8859-1", altText: POWERED_BY }] } : {}),
     ...featuredActions(m, Boolean(offer)),
     storeCard: {
       // Kop: zichtbaar als de kaart tussen andere kaarten in Wallet zit.

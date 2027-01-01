@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { errorText, supabase } from "../lib/supabase";
 import { cropCardPhoto, syncWalletCards, uploadCardPhoto, uploadLogo } from "../lib/brandingAdmin";
+import { canRequest, canScan, type StampMethod } from "../lib/stampMethod";
 import { ICON_EMOJI, lastEmoji } from "../lib/cardQr";
 import { PassCard } from "./PassCard";
 import { toGoText } from "../lib/toGo";
@@ -40,6 +41,7 @@ export function BrandingEditor({ merchant, onClose }: Props) {
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [euro, setEuro] = useState("");
   const [gift, setGift] = useState("");
+  const [method, setMethod] = useState<StampMethod>("both"); // enkel voor het voorbeeld; kiezen kan bij "Uw zaken"
   // Nieuwe kaartfoto: pas opladen bij het bewaren, zodat de beheerder de uitsnede nog kan verschuiven.
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [focus, setFocus] = useState(0.5);
@@ -57,6 +59,7 @@ export function BrandingEditor({ merchant, onClose }: Props) {
         .map((r) => ({ threshold: String(r.threshold), title: r.title }));
       setRewards(tiers.length ? tiers : [{ threshold: full, title: "" }]);
       setGift(data?.welcome_gift ?? "");
+      setMethod(data?.stamp_method ?? "both");
       setEuro(String(data?.euro_per_stamp ?? ""));
       setLoaded(true);
     });
@@ -321,7 +324,7 @@ export function BrandingEditor({ merchant, onClose }: Props) {
               <p className="muted small">Voorbeeld klantenkaart (Apple Wallet en klantenpagina)</p>
               <PassCard name={merchant.name} branding={{ ...b, card_photo_url: photoUrl, stamp_emoji: b.stamp_emoji ?? suggested }}
                         balance={have} goal={shown} label={toGoText(previewNext.threshold - have, previewNext.title)}
-                        qrUrl="https://voorbeeld.test/k/00000000-0000-0000-0000-000000000000" />
+                        qrUrl={canScan({ stamp_method: method }) ? "https://voorbeeld.test/k/00000000-0000-0000-0000-000000000000" : null} />
             </>
           )}
           <p className="muted small">Voorbeeld klantenpagina</p>
@@ -339,11 +342,11 @@ export function BrandingEditor({ merchant, onClose }: Props) {
               </div>
               <p className="small muted center-text">{toGoText(previewNext.threshold - have, previewNext.title)}.</p>
             </div>
-            <div className="preview-button" style={{ background: primary }}>Stempel aanvragen</div>
+            {canRequest({ stamp_method: method }) && <div className="preview-button" style={{ background: primary }}>Stempel aanvragen</div>}
           </div>
 
           <p className="muted small">
-            Voorbeeld Google Wallet-kaart. Google bepaalt de indeling: QR-code, foto en emoji-stempels staan er ook op, maar op een andere plaats.
+            Voorbeeld Google Wallet-kaart. Google bepaalt de indeling: {canScan({ stamp_method: method }) && "QR-code, "}foto en emoji-stempels staan er ook op, maar op een andere plaats.
           </p>
           <div className="preview-wallet" style={{ background: primary }}>
             <div className="row">

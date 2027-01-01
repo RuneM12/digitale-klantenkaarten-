@@ -6,6 +6,8 @@ import { MfaGate } from "../components/MfaGate";
 import { BrandingEditor } from "../components/BrandingEditor";
 import { CustomerPageEditor } from "../components/CustomerPageEditor";
 import { StampIconPicker } from "../components/StampIconPicker";
+import { canRequest, STAMP_METHODS, type StampMethod } from "../lib/stampMethod";
+import { syncWalletCards } from "../lib/brandingAdmin";
 import { AppleWalletSetup } from "../components/AppleWalletSetup";
 
 type MerchantRow = {
@@ -120,6 +122,11 @@ function AdminDashboard() {
   const [linkBusy, setLinkBusy] = useState<string | null>(null);
   // Zaken met "Melding bij nieuwe aanvraag" aan (null = nog niet geladen)
   const [requestPush, setRequestPush] = useState<Set<string> | null>(null);
+  // Per zaak: hoe krijgt de klant zijn stempels? (null = nog niet geladen)
+  const [methods, setMethods] = useState<Map<string, StampMethod> | null>(null);
+  const [methodBusy, setMethodBusy] = useState<string | null>(null);
+  const [methodInfo, setMethodInfo] = useState<string | null>(null);
+  const [newMethod, setNewMethod] = useState<StampMethod>("both");
   const [pushBusy, setPushBusy] = useState<string | null>(null);
   // Zaken met een welkomsttekst: staat de mail aan? (null = nog niet geladen)
   const [welcomeMail, setWelcomeMail] = useState<Map<string, boolean> | null>(null);
@@ -131,8 +138,11 @@ function AdminDashboard() {
     if (error) return setLoadError("Overzicht laden mislukt.");
     setLoadError(null);
     setRows((data ?? []) as OverviewRow[]);
-    const { data: on, error: pushError } = await supabase.from("merchants").select("id").eq("request_push", true);
-    if (!pushError) setRequestPush(new Set(on.map((m) => m.id as string)));
+    const { data: settings, error: settingsError } = await supabase.from("merchants").select("id, request_push, stamp_method");
+    if (!settingsError) {
+      setRequestPush(new Set(settings.filter((m) => m.request_push).map((m) => m.id as string)));
+      setMethods(new Map(settings.map((m) => [m.id as string, m.stamp_method as StampMethod])));
+    }
     const { data: mails, error: mailError } = await supabase.from("merchant_welcome_mail").select("merchant_id, enabled_at");
     if (!mailError) setWelcomeMail(new Map(mails.map((m) => [m.merchant_id as string, m.enabled_at !== null])));
   }, []);
@@ -206,6 +216,23 @@ function AdminDashboard() {
     });
   }
 
+  async function changeMethod(r: OverviewRow, method: StampMethod) {
+    setMethodBusy(r.id);
+    setLinkError(null);
+    setMethodInfo(null);
+    const { error } = await supabase.rpc("admin_set_stamp_method", { p_merchant_id: r.id, p_method: method });
+    if (error) {
+      setMethodBusy(null);
+      return setLinkError(`Instelling voor ${r.name} bewaren mislukt.`);
+    }
+    setMethods((old) => new Map(old).set(r.id, method));
+    // De QR-code verschijnt op of verdwijnt van de bestaande Wallet-kaarten, zonder melding voor de klant.
+    const synced = await syncWalletCards(r.id);
+    setMethodBusy(null);
+    setMethodInfo(synced ? `${r.name}: bewaard. De Wallet-kaarten zijn bijgewerkt.`
+      : `${r.name}: bewaard. Nog niet elke Wallet-kaart kon bijgewerkt worden; dat gebeurt bij de volgende stempel of als u de huisstijl bewaart.`);
+  }
+
   async function toggleWelcomeMail(r: OverviewRow, enabled: boolean) {
     setMailBusy(r.id);
     setLinkError(null);
@@ -249,9 +276,14 @@ function AdminDashboard() {
     const { error: iconError } = stampIcon
       ? await supabase.rpc("admin_set_branding", { p_merchant_id: data.merchant.id, p_branding: { stamp_icon: stampIcon } })
       : { error: null };
+    const { error: methodError } = newMethod !== "both"
+      ? await supabase.rpc("admin_set_stamp_method", { p_merchant_id: data.merchant.id, p_method: newMethod })
+      : { error: null };
     setBusy(false);
     setInfo(`${data.merchant.name} is aangemaakt. ${data.owner_email} krijgt een e-mail om een wachtwoord te kiezen.`
-      + (iconError ? " Het stempel-icoon kon niet bewaard worden: kies het opnieuw via Huisstijl." : ""));
+      + (iconError ? " Het stempel-icoon kon niet bewaard worden: kies het opnieuw via Huisstijl." : "")
+      + (methodError ? " De manier van stempelen kon niet bewaard worden: kies ze opnieuw bij Uw zaken." : ""));
+    setNewMethod("both");
     setStampIcon(undefined);
     setName("");
     setSlug("");
@@ -354,6 +386,7 @@ function AdminDashboard() {
                 {demoToggle}
               </div>
               {linkError && <p className="error" role="alert">{linkError}</p>}
+              {methodInfo && <p className="info" role="status">{methodInfo}</p>}
               {loginLink && (
                 <div className="link-box" role="status">
                   <p style={{ marginTop: 0 }}>
@@ -382,7 +415,16 @@ function AdminDashboard() {
                           {r.pending_requests > 0 && <span className="pill">{r.pending_requests} wachtend</span>}
                         </div>
                         <OwnerStatus members={r.members} />
-                        {requestPush && (
+                        {methods?.has(r.id) && (
+                          <label className="small merchant-option merchant-method">
+                            Stempels geven
+                            <select value={methods.get(r.id)} disabled={methodBusy === r.id}
+                                    onChange={(e) => changeMethod(r, e.target.value as StampMethod)}>
+                              {STAMP_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+                            </select>
+                          </label>
+                        )}
+                        {requestPush && canRequest({ stamp_method: methods?.get(r.id) }) && (
                           <label className="row small merchant-option">
                             <input type="checkbox" checked={requestPush.has(r.id)} disabled={pushBusy === r.id}
                                    onChange={(e) => toggleRequestPush(r, e.target.checked)} />
@@ -416,6 +458,11 @@ function AdminDashboard() {
                   ))}
                 </ul>
               )}
+              <p className="muted small">
+                <strong>Stempels geven:</strong> kiest u enkel voor zelf aanvragen, dan verdwijnt de QR-code van de kaart en de
+                scanknop uit de kassa. Kiest u enkel voor scannen, dan verdwijnt de knop "Stempel aanvragen" bij de klant.
+                Een klant opzoeken op naam kan altijd.
+              </p>
               <p className="muted small">
                 <strong>Melding bij nieuwe aanvraag:</strong> vinkt u dit aan, dan verschijnt in de kassa van die zaak een knop
                 om meldingen aan te zetten. De zaakvoerder doet dat één keer per toestel.
@@ -476,6 +523,12 @@ function AdminDashboard() {
                 <option value="stamps">Stempels</option>
                 <option value="points">Punten</option>
                 <option value="both">Stempels en punten</option>
+              </select>
+            </label>
+            <label>
+              Stempels geven
+              <select value={newMethod} onChange={(e) => setNewMethod(e.target.value as StampMethod)}>
+                {STAMP_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
               </select>
             </label>
             <label>
