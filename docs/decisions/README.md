@@ -30,3 +30,4 @@ Elke beslissing krijgt een kort bestand: wat we kozen, waarom, en wat het altern
 | [0025](0025-correctie-geeft-beloning.md) | Een correctie geeft ook de beloning | voorgesteld |
 | [0026](0026-stempel-icoon.md) | Eigen stempel-icoon per zaak op de Apple Wallet-kaart | voorgesteld |
 | [0027](0027-stempelmelding-en-zes-stempels.md) | Eén melding per stempelbeurt, zin onder de stempels, zes stempels en losse cadeaus | voorgesteld |
+| [0028](0028-kaart-met-foto-en-qr.md) | Kaart met foto, emoji-stempels en QR-code, en een scanner aan de kassa | voorgesteld |

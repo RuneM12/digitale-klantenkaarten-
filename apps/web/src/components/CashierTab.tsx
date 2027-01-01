@@ -6,6 +6,7 @@ import { closeRequestNotifications } from "../lib/push";
 import { loadWalletStates, type WalletStates } from "../lib/walletState";
 import { CashierFeed } from "./CashierFeed";
 import { WalletPill } from "./WalletPill";
+import { Scanner } from "./Scanner";
 import { RequestNotifications } from "./RequestNotifications";
 import type { MerchantInfo } from "../pages/MerchantHomePage";
 
@@ -53,7 +54,7 @@ function resultText(name: string, r: AwardResult) {
   return r.rewards_earned > 0 ? `${base} 🎁 ${r.earned_titles.join(" en ")} verdiend!` : base;
 }
 
-export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
+export function CashierTab({ merchant, onOpenCustomer }: { merchant: MerchantInfo; onOpenCustomer: (id: string) => void }) {
   const { rpc } = useStaff();
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [gifts, setGifts] = useState<Map<string, string>>(new Map());
@@ -149,6 +150,9 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
         </div>
       )}
 
+      <ScanCard merchant={merchant} queue={queue} onFlash={setFlash} onRedeem={redeem} onGift={giveGift}
+                onApprove={approve} onOpenCustomer={onOpenCustomer} />
+
       <CashierFeed merchantId={merchant.id} />
 
       <section className="card">
@@ -158,7 +162,7 @@ export function CashierTab({ merchant }: { merchant: MerchantInfo }) {
         </div>
         {merchant.request_push && <RequestNotifications merchantId={merchant.id} />}
         {queue.length === 0 ? (
-          <p className="muted">Geen aanvragen. Zodra een klant het bordje scant en een stempel aanvraagt, verschijnt hij hier.</p>
+          <p className="muted">Geen aanvragen. Vraagt een klant zelf een stempel aan op zijn gsm, dan verschijnt hij hier.</p>
         ) : (
           <ul className="queue">
             {queue.map((item) => (
@@ -285,6 +289,94 @@ function QueueRow({ item, euroPerStamp, rewards, gift, wallets, onApprove, onRej
   );
 }
 
+type ScannedCustomer = QueueItem["customer"] & { last_visit_at: string | null };
+
+// De gewone manier aan de kassa: de klant toont zijn kaart, de zaak scant de QR-code en geeft stempels (zie 0028).
+function ScanCard({ merchant, queue, onFlash, onRedeem, onGift, onApprove, onOpenCustomer }: {
+  merchant: MerchantInfo;
+  queue: QueueItem[];
+  onFlash: (f: Flash) => void;
+  onRedeem: Redeem;
+  onGift: (c: { id: string; first_name: string }) => Promise<void>;
+  onApprove: (i: QueueItem, a: Award) => Promise<void>;
+  onOpenCustomer: (id: string) => void;
+}) {
+  const { rpc } = useStaff();
+  const [scanning, setScanning] = useState(false);
+  const [customer, setCustomer] = useState<ScannedCustomer | null>(null);
+  const [gift, setGift] = useState<string | undefined>();
+  const [rewards, setRewards] = useState<OpenReward[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const open = useCallback(async (id: string) => {
+    setScanning(false);
+    setCustomer(null);
+    const { data, error } = await supabase
+      .from("customers")
+      .select("id, first_name, last_name, stamp_balance, reward_credits, last_visit_at")
+      .eq("id", id).eq("merchant_id", merchant.id).maybeSingle();
+    if (error) return onFlash({ kind: "error", text: "De klant kon niet geladen worden. Kijk de verbinding na en scan opnieuw." });
+    if (!data) return onFlash({ kind: "error", text: `Deze kaart hoort niet bij ${merchant.name}.` });
+    const [gifts, open] = await Promise.all([loadGifts([id]), loadRewards([id])]);
+    setGift(gifts.get(id));
+    setRewards(open.get(id) ?? []);
+    setCustomer(data as ScannedCustomer);
+  }, [merchant.id, merchant.name, onFlash]);
+
+  // De QR-code gescand met de gewone camera van de gsm: /app?klant=<id>
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("klant");
+    if (!id) return;
+    url.searchParams.delete("klant");
+    window.history.replaceState(window.history.state, "", url);
+    open(id);
+  }, [open]);
+
+  async function award(given: Award) {
+    if (!customer || busy) return;
+    setBusy(true);
+    // Vroeg de klant ook zelf al een stempel aan? Dan die aanvraag goedkeuren, zodat ze niet blijft openstaan.
+    const request = queue.find((i) => i.customer.id === customer.id);
+    if (request) await onApprove(request, given);
+    else {
+      const { data, error } = await rpc<AwardResult>("award_stamps", { p_customer_id: customer.id, ...awardParams(given) });
+      onFlash(error || !data ? { kind: "error", text: awardError(error) }
+                             : { kind: "success", text: resultText(customer.first_name, data) });
+    }
+    await open(customer.id);
+    setBusy(false);
+  }
+
+  return (
+    <>
+      {scanning && <Scanner onCustomer={open} onClose={() => setScanning(false)} />}
+      <button className="big scan-button" onClick={() => { onFlash(null); setScanning(true); }}>
+        {customer ? "Volgende klant scannen" : "Scan klant"}
+      </button>
+      {customer && (
+        <section className="card scanned" aria-label="Gescande klant">
+          <div className="row-between">
+            <h2>{customer.first_name} {customer.last_name ?? ""}</h2>
+            <button className="link" onClick={() => setCustomer(null)}>Sluiten</button>
+          </div>
+          <p className="muted">
+            {customer.stamp_balance} van {merchant.stamp_goal} stempels ·{" "}
+            {customer.last_visit_at ? `laatste bezoek ${new Date(customer.last_visit_at).toLocaleDateString("nl-BE")}` : "eerste bezoek"}
+          </p>
+          <fieldset className="scanned-award" disabled={busy}>
+            <legend className="visually-hidden">Stempels geven</legend>
+            <CountButtons euroPerStamp={merchant.euro_per_stamp} onPick={award} />
+          </fieldset>
+          <RewardTags rewards={rewards} onRedeem={(r) => onRedeem(customer, r).then(() => open(customer.id))} />
+          {gift && <GiftTag title={gift} onGive={() => onGift(customer).then(() => open(customer.id))} />}
+          <button className="secondary" onClick={() => onOpenCustomer(customer.id)}>Volledige klantfiche openen</button>
+        </section>
+      )}
+    </>
+  );
+}
+
 // Klant zonder gsm of zonder internet: opzoeken op naam of e-mail en manueel stempels geven.
 function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
   merchantId: string;
@@ -342,7 +434,7 @@ function ManualLookup({ merchantId, euroPerStamp, onFlash, onRedeem, onGift }: {
   return (
     <section className="card">
       <h2>Klant opzoeken</h2>
-      <p className="muted small">Voor een klant zonder internet of zonder gsm.</p>
+      <p className="muted small">Voor een klant die zijn kaart niet kan tonen.</p>
       <input type="search" placeholder="Naam of e-mailadres" value={term} onChange={(e) => setTerm(e.target.value)} />
       <label className="row no-wifi">
         <input type="checkbox" checked={noWifi} onChange={(e) => setNoWifi(e.target.checked)} />

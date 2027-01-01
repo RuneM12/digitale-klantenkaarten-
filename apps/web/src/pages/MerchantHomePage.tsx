@@ -90,6 +90,9 @@ function MerchantShell({ merchant }: { merchant: MerchantInfo }) {
   const { session } = useAuth();
   const staff = useStaff();
   const [tab, setTab] = useState<Tab>("kassa");
+  // Fiche die het tabblad Klanten meteen opent (na het scannen van een kaart)
+  const [openCustomer, setOpenCustomer] = useState<string | null>(null);
+  const chooseTab = (t: Tab) => { setOpenCustomer(null); setTab(t); };
 
   // Tik op een melding terwijl de app al open staat: naar de kassa
   useEffect(() => {
@@ -113,7 +116,7 @@ function MerchantShell({ merchant }: { merchant: MerchantInfo }) {
         <nav className="tabs" aria-label="Onderdelen">
           {TABS.filter((t) => !t.managerOnly || staff.isManager).map((t) => (
             <button key={t.id} className={tab === t.id ? "tab active" : "tab"} aria-current={tab === t.id ? "page" : undefined}
-                    onClick={() => setTab(t.id)}>
+                    onClick={() => chooseTab(t.id)}>
               {t.label}
             </button>
           ))}
@@ -133,12 +136,12 @@ function MerchantShell({ merchant }: { merchant: MerchantInfo }) {
       <main className="content">
         {/* De kassa blijft geladen in de achtergrond, zodat nieuwe aanvragen altijd binnenkomen */}
         <div hidden={tab !== "kassa"}>
-          <StaffGate merchantId={merchant.id}><CashierTab merchant={merchant} /></StaffGate>
+          <StaffGate merchantId={merchant.id}><CashierTab merchant={merchant} onOpenCustomer={(id) => { setOpenCustomer(id); setTab("klanten"); }} /></StaffGate>
         </div>
         {tab === "overzicht" && (
-          <StaffGate merchantId={merchant.id} managerOnly><DashboardTab merchant={merchant} onOpenTab={setTab} /></StaffGate>
+          <StaffGate merchantId={merchant.id} managerOnly><DashboardTab merchant={merchant} onOpenTab={chooseTab} /></StaffGate>
         )}
-        {tab === "klanten" && <StaffGate merchantId={merchant.id}><CustomersTab merchant={merchant} /></StaffGate>}
+        {tab === "klanten" && <StaffGate merchantId={merchant.id}><CustomersTab merchant={merchant} initialOpenId={openCustomer} /></StaffGate>}
         {tab === "logboek" && <StaffGate merchantId={merchant.id} managerOnly><LogTab merchant={merchant} /></StaffGate>}
         {tab === "medewerkers" && (
           <StaffGate merchantId={merchant.id} managerOnly><StaffTab merchant={merchant} /></StaffGate>

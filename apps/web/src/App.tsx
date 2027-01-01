@@ -7,6 +7,7 @@ import { MerchantHomePage } from "./pages/MerchantHomePage";
 import { AdminPage } from "./pages/AdminPage";
 import { StartPage } from "./pages/StartPage";
 import { CustomerPage } from "./pages/CustomerPage";
+import { ScannedCardPage } from "./pages/ScannedCardPage";
 import type { ReactNode } from "react";
 
 function RequireLogin({ children, loginPath = "/login" }: { children: ReactNode; loginPath?: string }) {
@@ -38,6 +39,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/s/:slug" element={<CustomerPage />} />
+      <Route path="/k/:id" element={<ScannedCardPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/wachtwoord" element={<SetPasswordPage />} />
       <Route path="/" element={<RequireLogin><StartPage /></RequireLogin>} />

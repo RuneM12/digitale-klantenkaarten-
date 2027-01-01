@@ -20,6 +20,8 @@ export type PageBranding = {
   logo_text?: LogoText;
   logo_url?: string;
   review_url?: string;
+  card_photo_url?: string;
+  stamp_emoji?: string;
 };
 
 export const BUTTONS: Record<ButtonKey, { name: string; label: string }> = {
