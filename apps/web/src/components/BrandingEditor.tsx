@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { errorText, supabase } from "../lib/supabase";
-import { syncWalletCards, uploadLogo } from "../lib/brandingAdmin";
+import { cropCardPhoto, syncWalletCards, uploadCardPhoto, uploadLogo } from "../lib/brandingAdmin";
+import { ICON_EMOJI, lastEmoji } from "../lib/cardQr";
+import { PassCard } from "./PassCard";
 import { toGoText } from "../lib/toGo";
 import { StampIconPicker } from "./StampIconPicker";
 import { TextLogo, type LogoText } from "./TextLogo";
@@ -18,6 +20,8 @@ export type Branding = {
   review_url?: string;
   daily_quote?: boolean;
   stamp_icon?: string;
+  card_photo_url?: string;
+  stamp_emoji?: string;
   logo_url?: string;
   logo_text?: LogoText;
 };
@@ -36,6 +40,10 @@ export function BrandingEditor({ merchant, onClose }: Props) {
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [euro, setEuro] = useState("");
   const [gift, setGift] = useState("");
+  // Nieuwe kaartfoto: pas opladen bij het bewaren, zodat de beheerder de uitsnede nog kan verschuiven.
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [focus, setFocus] = useState(0.5);
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +62,20 @@ export function BrandingEditor({ merchant, onClose }: Props) {
     });
   }, [merchant.slug]);
 
+  useEffect(() => {
+    if (!photoFile) return setPhoto(null);
+    let current = true;
+    cropCardPhoto(photoFile, focus)
+      .then((blob) => { if (current) setPhoto({ blob, url: URL.createObjectURL(blob) }); })
+      .catch((e: Error) => { if (current) { setError(e.message); setPhotoFile(null); } });
+    return () => { current = false; };
+  }, [photoFile, focus]);
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
+
   const goal = Number(rewards.at(-1)?.threshold) || 0; // de laatste beloning hoort bij de volle kaart
+
+  const suggested = ICON_EMOJI[b.stamp_icon ?? ""] ?? "⭐";
+  const photoUrl = photo?.url ?? b.card_photo_url;
 
   const set = <K extends keyof Branding>(k: K, v: Branding[K]) => setB((old) => ({ ...old, [k]: v }));
   const setLogoText = (k: "title" | "subtitle", v: string) =>
@@ -80,8 +101,23 @@ export function BrandingEditor({ merchant, onClose }: Props) {
       return setError(`Een tussentijdse beloning moet onder de volle kaart (${goal} stempels) liggen.`);
     }
     setBusy(true);
+    let branding = b;
+    if (photo) {
+      try {
+        branding = { ...b, card_photo_url: await uploadCardPhoto(merchant.slug, photo.blob) };
+      } catch (e) {
+        setBusy(false);
+        return setError((e as Error).message);
+      }
+      setB(branding);
+      setPhotoFile(null);
+    }
+    if (branding.card_photo_url && !branding.stamp_emoji) {
+      branding = { ...branding, stamp_emoji: suggested };
+      setB(branding);
+    }
     const { error: saveError } = await supabase.rpc("admin_set_branding", {
-      p_merchant_id: merchant.id, p_branding: b,
+      p_merchant_id: merchant.id, p_branding: branding,
     });
     const { error: rewardError } = saveError ? { error: saveError } : await supabase.rpc("admin_set_rewards", {
       p_merchant_id: merchant.id,
@@ -167,11 +203,51 @@ export function BrandingEditor({ merchant, onClose }: Props) {
                         onChange={(v) => set("background_color", v)} />
           </fieldset>
 
+          <fieldset className="stack">
+            <legend>Foto en stempels op de klantenkaart</legend>
+            {photoUrl && (
+              <div className="row">
+                <img src={photoUrl} alt="Huidige kaartfoto" className="card-photo-thumb" />
+                <button type="button" className="link" onClick={() => { setPhotoFile(null); set("card_photo_url", undefined); }}>
+                  Foto weghalen
+                </button>
+              </div>
+            )}
+            {photoFile && (
+              <label>
+                Uitsnede verschuiven
+                <input type="range" min={0} max={1} step={0.05} value={focus} onChange={(e) => setFocus(Number(e.target.value))} />
+              </label>
+            )}
+            <label>
+              {photoUrl ? "Andere foto kiezen" : "Foto kiezen"}
+              <input type="file" accept="image/*"
+                     onChange={(e) => { setError(null); setFocus(0.5); setPhotoFile(e.target.files?.[0] ?? null); }} />
+              <span className="muted small">
+                Liefst een brede, liggende foto van minstens 1125×432 pixels. Met een foto krijgt de kaart de indeling foto,
+                stempels met emoji en QR-code. Zonder foto blijft de getekende stempelrij.
+              </span>
+            </label>
+            {photoUrl && (
+              <div>
+                <span id="emoji-label">Emoji voor een stempel</span>
+                <div className="emoji-field" role="group" aria-labelledby="emoji-label">
+                  <input aria-label="Eigen emoji" value={b.stamp_emoji ?? suggested}
+                         onChange={(e) => { const emoji = lastEmoji(e.target.value); if (emoji) set("stamp_emoji", emoji); }} />
+                  {[...new Set([suggested, "⭐", "❤️", ...Object.values(ICON_EMOJI)])].map((emoji) => (
+                    <button key={emoji} type="button" aria-label={`Emoji ${emoji}`} aria-pressed={(b.stamp_emoji ?? suggested) === emoji}
+                            onClick={() => set("stamp_emoji", emoji)}>{emoji}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </fieldset>
+
           <fieldset>
-            <legend>Stempel-icoon</legend>
+            <legend>Getekend stempel-icoon</legend>
             <StampIconPicker value={b.stamp_icon} onChange={(v) => set("stamp_icon", v)}
                              color={primary} background={highlight} detail={accent} />
-            <span className="muted small">Staat in de stempelrij van de Apple Wallet-kaart.</span>
+            <span className="muted small">Enkel voor een Apple Wallet-kaart zonder foto.</span>
           </fieldset>
 
           <label>
@@ -240,7 +316,15 @@ export function BrandingEditor({ merchant, onClose }: Props) {
         </form>
 
         <div className="branding-preview" aria-label="Voorbeeld">
-          <p className="muted small">Voorbeeld stempelkaart</p>
+          {photoUrl && (
+            <>
+              <p className="muted small">Voorbeeld klantenkaart (Apple Wallet en klantenpagina)</p>
+              <PassCard name={merchant.name} branding={{ ...b, card_photo_url: photoUrl, stamp_emoji: b.stamp_emoji ?? suggested }}
+                        balance={have} goal={shown} label={toGoText(previewNext.threshold - have, previewNext.title)}
+                        qrUrl="https://voorbeeld.test/k/00000000-0000-0000-0000-000000000000" />
+            </>
+          )}
+          <p className="muted small">Voorbeeld klantenpagina</p>
           <div className="preview-phone" style={{ background: accent }}>
             <PreviewHeader b={b} name={merchant.name} />
             <div className="preview-card">
@@ -258,7 +342,9 @@ export function BrandingEditor({ merchant, onClose }: Props) {
             <div className="preview-button" style={{ background: primary }}>Stempel aanvragen</div>
           </div>
 
-          <p className="muted small">Voorbeeld Google Wallet-kaart</p>
+          <p className="muted small">
+            Voorbeeld Google Wallet-kaart. Google bepaalt de indeling: QR-code, foto en emoji-stempels staan er ook op, maar op een andere plaats.
+          </p>
           <div className="preview-wallet" style={{ background: primary }}>
             <div className="row">
               {b.logo_url

@@ -11,6 +11,8 @@ import { CustomerLanding } from "../components/CustomerLanding";
 import { visibleButtons, type ButtonKey, type CustomerPageSettings, type PageBranding } from "../lib/customerPage";
 import { OfferCard } from "../components/OfferCard";
 import type { Offer } from "../lib/offer";
+import { CustomerQr, PassCard } from "../components/PassCard";
+import { cardQr } from "../lib/cardQr";
 import { WalletAndNotifications } from "../components/WalletAndNotifications";
 
 type Merchant = {
@@ -103,6 +105,30 @@ export function CustomerPage() {
       if (loaded) sb.rpc("customer_offer", { p_slug: slug }).then(({ data }) => setOffer(data as Offer | null));
     })();
   }, [slug, loadCard]);
+
+  // De QR-code op de kaart: de zaak scant ze en geeft zo de stempels (zie docs/decisions/0028).
+  const [qrUrl, setQrUrl] = useState<string | null>(null);
+  const hasCard = Boolean(card);
+  useEffect(() => {
+    if (!hasCard) return;
+    customerRpc("customer_wallet_info", { p_slug: slug }).then(({ data }) => {
+      if (data?.customer_id) setQrUrl(cardQr(data.customer_id, window.location.origin));
+    });
+  }, [hasCard, slug]);
+
+  // Scant de zaak de QR-code terwijl deze pagina openstaat, dan verschijnt de nieuwe stand vanzelf (de eerste vijf minuten).
+  const pending = card?.pending_request_id;
+  useEffect(() => {
+    if (!hasCard || pending) return;
+    const until = Date.now() + 5 * 60_000;
+    const timer = window.setInterval(async () => {
+      if (Date.now() > until) return window.clearInterval(timer);
+      if (document.visibilityState !== "visible") return;
+      const { data } = await sb.rpc("customer_card", { p_slug: slug });
+      if (data) setCard({ ...(data as Card), open_rewards: data.open_rewards ?? [] });
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [hasCard, pending, slug]);
 
   // 2. Een open aanvraag live volgen (met een trage reserve-controle voor als live wegvalt)
   const pendingId = card?.pending_request_id ?? null;
@@ -203,7 +229,12 @@ export function CustomerPage() {
               borderColor: merchant.branding.highlight_color ?? color,
             } : null} />
             {offer && <OfferCard offer={offer} color={color} />}
-            <section className="card">
+            {merchant.branding.card_photo_url ? (
+              <PassCard name={merchant.name} branding={merchant.branding} balance={card.stamp_balance} goal={card.stamp_goal} qrUrl={qrUrl}
+                        label={card.next_reward
+                          ? toGoText(card.next_reward.threshold - card.stamp_balance, card.next_reward.title)
+                          : `Klantenkaart van ${card.first_name}`} />
+            ) : <section className="card">
               <h2>Dag {card.first_name}</h2>
               <StampGrid balance={card.stamp_balance} goal={card.stamp_goal} color={color}
                          milestones={merchant.rewards.length > 1 ? merchant.rewards.map((r) => r.threshold) : []} />
@@ -217,7 +248,9 @@ export function CustomerPage() {
               ) : (
                 <p className="center-text">{toGoText(card.next_reward.threshold - card.stamp_balance, card.next_reward.title)}.</p>
               ))}
-            </section>
+              {qrUrl && <CustomerQr url={qrUrl} />}
+            </section>}
+            {qrUrl && <p className="center-text">Toon deze QR-code aan de kassa. De zaak scant ze en geeft u uw stempels.</p>}
 
             {card.open_rewards.length > 0 && (
               <section className="card reward" style={{ borderColor: merchant.branding.highlight_color ?? color }}>

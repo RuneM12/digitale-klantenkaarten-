@@ -5,7 +5,7 @@ import { supabase } from "./supabase";
 const MAX_BYTES = 2 * 1024 * 1024;
 const TYPES = ["image/png", "image/jpeg", "image/webp"];
 
-async function upload(slug: string, kind: "logo" | "cover", blob: Blob): Promise<string> {
+async function upload(slug: string, kind: "logo" | "cover" | "kaart", blob: Blob): Promise<string> {
   const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
   const path = `${slug}/${kind}-${Date.now()}.${ext}`;
   const { error } = await supabase.storage.from("logos").upload(path, blob, {
@@ -43,6 +43,36 @@ export async function uploadCover(slug: string, file: File): Promise<string> {
   if (!blob || blob.size > MAX_BYTES) throw new Error("Deze foto is te groot. Kies een kleinere foto.");
   return upload(slug, "cover", blob);
 }
+
+/** Verhouding van de foto op de Apple Wallet-kaart, op de scherpste maat (375 x 144 punten, maal 3). */
+const CARD_PHOTO = { width: 1125, height: 432 };
+
+/** Kaartfoto bijsnijden in de browser. focus: 0 = boven- of linkerkant van de foto, 1 = onder- of rechterkant. */
+export async function cropCardPhoto(file: File, focus: number): Promise<Blob> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    throw new Error("Deze foto kan niet gelezen worden. Kies een JPG-, PNG- of WebP-bestand.");
+  }
+  const { width, height } = CARD_PHOTO;
+  const scale = Math.max(width / bitmap.width, height / bitmap.height);
+  const w = bitmap.width * scale, h = bitmap.height * scale;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bitmap, (width - w) * focus, (height - h) * focus, w, h);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.88));
+  if (!blob) throw new Error("Deze foto kon niet bijgesneden worden. Kies een andere foto.");
+  return blob;
+}
+
+export const uploadCardPhoto = (slug: string, photo: Blob) => upload(slug, "kaart", photo);
 
 /** Bestaande Wallet-kaarten bijwerken na een wijziging. False als niet alles lukte. */
 export async function syncWalletCards(merchantId: string): Promise<boolean> {

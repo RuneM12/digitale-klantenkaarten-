@@ -20,10 +20,10 @@ export type CustomerRow = {
 type Sort = "recent" | "name" | "stamps" | "birthday";
 
 // Klantenoverzicht. Tik op een klant om de fiche te openen.
-export function CustomersTab({ merchant }: { merchant: MerchantInfo }) {
+export function CustomersTab({ merchant, initialOpenId = null }: { merchant: MerchantInfo; initialOpenId?: string | null }) {
   const [customers, setCustomers] = useState<CustomerRow[] | null>(null);
   const [wallets, setWallets] = useState<WalletStates | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const [term, setTerm] = useState("");
   const [sort, setSort] = useState<Sort>("recent");
 

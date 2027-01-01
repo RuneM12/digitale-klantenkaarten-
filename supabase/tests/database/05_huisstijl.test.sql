@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(16);
+select plan(21);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000005a1', 'eigenaar-a5@test.local'),
@@ -50,6 +50,17 @@ select throws_ok($$select public.admin_set_branding('50000000-0000-0000-0000-000
   '22023', null, 'reviewlink met HTML-tekens geweigerd');
 select throws_ok($$select public.admin_set_branding('50000000-0000-0000-0000-00000000000a', '{"stamp_icon":"<b>raket</b>"}')$$,
   '22023', null, 'ongeldig stempel-icoon geweigerd');
+select throws_ok($$select public.admin_set_branding('50000000-0000-0000-0000-00000000000a', '{"stamp_emoji":"<b>"}')$$,
+  '22023', null, 'gewone tekst als emoji geweigerd');
+select throws_ok($$select public.admin_set_branding('50000000-0000-0000-0000-00000000000a', '{"card_photo_url":"https://evil.test/x.jpg"}')$$,
+  '22023', null, 'kaartfoto van een vreemde site geweigerd');
+select is(public.admin_set_branding('50000000-0000-0000-0000-00000000000a', '{"stamp_emoji":"🍔"}') ->> 'stamp_emoji',
+  '🍔', 'emoji wordt bewaard');
+select is(public.admin_set_branding('50000000-0000-0000-0000-00000000000a', '{"stamp_emoji":"❤️"}') ->> 'stamp_emoji',
+  '❤️', 'samengestelde emoji wordt bewaard');
+select is(public.admin_set_branding('50000000-0000-0000-0000-00000000000a',
+  '{"card_photo_url":"https://abc.supabase.co/storage/v1/object/public/logos/test5-kapper/kaart-1.jpg"}') ->> 'card_photo_url',
+  'https://abc.supabase.co/storage/v1/object/public/logos/test5-kapper/kaart-1.jpg', 'kaartfoto uit eigen opslag wordt bewaard');
 select lives_ok($$select public.admin_set_branding('50000000-0000-0000-0000-00000000000a',
   '{"website_url":"https://kapper.test","review_url":"https://g.page/r/abc/review","primary_color":"#AA3300","accent_color":"#fff8f0","tagline":"Knippen met liefde","onbekend":"x","stamp_icon":"schaar",
     "logo_url":"https://abc.supabase.co/storage/v1/object/public/logos/test5-kapper/logo-1.png",

@@ -4,6 +4,7 @@
 
 import { APP_URL } from "./app-url.ts";
 import { quoteOfTheDay } from "./quotes.ts";
+import { cardQr, hasPhoto, POWERED_BY, stampRow } from "./card.ts";
 import { howToSave, nextTier, readyText, toGoText, type Tier } from "./rewards.ts";
 
 export { APP_URL };
@@ -29,6 +30,10 @@ export type Merchant = {
     website_url?: string; review_url?: string; daily_quote?: boolean;
     /** Icoon in de stempelrij van de Apple-kaart (sleutel uit stamp-icons.ts); leeg = vinkje. */
     stamp_icon?: string;
+    /** Foto bovenaan de kaart. Ingevuld = de indeling met foto, emoji-stempels en QR-code (zie card.ts). */
+    card_photo_url?: string;
+    /** Emoji voor een behaalde stempel, enkel op de kaart met foto. */
+    stamp_emoji?: string;
   };
 };
 export type Customer = {
@@ -117,6 +122,20 @@ export function loyaltyClass(m: Merchant, assetBase: string) {
     reviewStatus: "UNDER_REVIEW",
     multipleDevicesAndHoldersAllowedStatus: "ONE_USER_ALL_DEVICES",
     localizedIssuerName: { defaultValue: { language: "nl-BE", value: m.name } },
+    // Google bepaalt zelf waar de foto staat. De rij met stempels zetten we vooraan op de kaart.
+    ...(hasPhoto(m) ? {
+      heroImage: {
+        sourceUri: { uri: m.branding.card_photo_url! },
+        contentDescription: { defaultValue: { language: "nl-BE", value: `Foto ${m.name}` } },
+      },
+      classTemplateInfo: {
+        cardTemplateOverride: {
+          cardRowTemplateInfos: [{
+            oneItem: { item: { firstValue: { fields: [{ fieldPath: "object.textModulesData['stempels']" }] } } },
+          }],
+        },
+      },
+    } : {}),
   };
 }
 
@@ -126,6 +145,7 @@ export function cardState(m: Merchant, c: Customer) {
   const toGo = next.threshold - c.stamp_balance;
   const ready = readyText(c);
   return {
+    barcode: { type: "QR_CODE", value: cardQr(c.id), alternateText: POWERED_BY },
     loyaltyPoints: {
       label: "Stempels",
       balance: { string: `${c.stamp_balance} / ${m.stamp_goal}` },
@@ -134,7 +154,11 @@ export function cardState(m: Merchant, c: Customer) {
       label: "Beloning tegoed",
       balance: { int: c.reward_credits + (c.welcome_gift ? 1 : 0) },
     },
-    textModulesData: [{
+    textModulesData: [...(hasPhoto(m) ? [{
+      id: "stempels",
+      header: `${c.stamp_balance} van ${m.stamp_goal} stempels`,
+      body: stampRow(m, c.stamp_balance),
+    }] : []), {
       id: "status",
       header: ready ? "Klaar voor u" : "Nog te sparen",
       body: ready
@@ -190,9 +214,12 @@ export async function ensureClass(m: Merchant, assetBase: string): Promise<void>
   const prodLogo = logoUrl(m, APP_URL);
   const curLogo = current.programLogo?.sourceUri?.uri;
   const logoOk = curLogo === prodLogo || curLogo === wanted.programLogo.sourceUri.uri && assetBase !== APP_URL;
-  if (!logoOk || current.programName !== wanted.programName || current.issuerName !== m.name || current.hexBackgroundColor !== wanted.hexBackgroundColor) {
+  const photoOk = (current.heroImage?.sourceUri?.uri ?? "") === (m.branding.card_photo_url ?? "");
+  if (!logoOk || !photoOk || current.programName !== wanted.programName || current.issuerName !== m.name || current.hexBackgroundColor !== wanted.hexBackgroundColor) {
     // reviewStatus moet mee: zonder die waarde weigert Google (400) elke wijziging aan een goedgekeurde kaartsoort.
-    const up = await walletApi("PATCH", `/loyaltyClass/${encodeURIComponent(id)}`, wanted);
+    const up = await walletApi("PATCH", `/loyaltyClass/${encodeURIComponent(id)}`,
+      // Foto weggehaald: null, zodat ook de oude foto en indeling verdwijnen.
+      { heroImage: null, classTemplateInfo: null, ...wanted });
     if (!up.ok) console.warn("kaartsoort bijwerken mislukt", up.status, (await up.text()).slice(0, 200));
   }
 }

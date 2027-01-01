@@ -12,6 +12,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { APP_URL, type Customer, type Merchant } from "./google-wallet.ts";
 import { belgianDate, quoteOfTheDay } from "./quotes.ts";
 import { bodyOf, fullDate, shortDate } from "./offer.ts";
+import { cardQr, hasPhoto, POWERED_BY, stampRow } from "./card.ts";
 import { type IconShape, STAMP_SHAPES } from "./stamp-icons.ts";
 import { howToSave, nextTier, readyText, toGoText } from "./rewards.ts";
 
@@ -168,9 +169,10 @@ export function stripSentence(m: Merchant, c: Customer): string | null {
 
 /**
  * offerOnStrip: de aanbieding staat al volledig op de afbeelding (zie offerStrips).
+ * photo: de kaart met foto, met de stempels als emoji in een tekstveld eronder (zie card.ts).
  * sentenceOnStrip: "Nog 3 stempels voor…" staat al onder de stempels, dus niet nog eens in de velden.
  */
-export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass, offerOnStrip = false, sentenceOnStrip = false) {
+export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePass, offerOnStrip = false, sentenceOnStrip = false, photo = false) {
   const next = nextTier(m, c.stamp_balance);
   const toGo = Math.max(0, next.threshold - c.stamp_balance);
   const bg = m.branding.primary_color ?? "#1B2F5E";
@@ -211,6 +213,11 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
   if (m.branding.tagline) back.push({ key: "zaak", label: m.name, value: m.branding.tagline });
 
   const ready = readyText(c);
+  // Op de kaart met foto is het opschrift kort: de naam van de klant en de volledige beloning staan achteraan.
+  if (photo) {
+    back.push({ key: "klant", label: "Klantenkaart van", value: c.first_name });
+    if (ready) back.unshift({ key: "klaar", label: "KLAAR VOOR U", value: ready });
+  }
   const readyCount = c.reward_credits + (c.welcome_gift ? 1 : 0);
   return {
     formatVersion: 1,
@@ -227,25 +234,35 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
     foregroundColor: textOn(bg),
     labelColor: accent && /^#[0-9a-f]{6}$/i.test(accent) && contrast(accent, bg) > 2.5 ? rgb(accent, "#B8894F") : textOn(bg),
     sharingProhibited: true,
+    barcodes: [{ format: "PKBarcodeFormatQR", message: cardQr(c.id), messageEncoding: "iso-8859-1", altText: POWERED_BY }],
     ...featuredActions(m, Boolean(offer)),
     storeCard: {
       // Kop: zichtbaar als de kaart tussen andere kaarten in Wallet zit.
       headerFields: [{ key: "stempels", label: "STEMPELS", value: `${c.stamp_balance}/${m.stamp_goal}` }],
       // Geen tekst over de stempelrij (strip-afbeelding).
       primaryFields: [],
-      secondaryFields: [
-        { key: "naam", label: "KLANT", value: c.first_name },
-        ...(sentenceOnStrip && !ready ? [] : [ready
-          ? { key: "status", label: "KLAAR OM IN TE WISSELEN", value: readyCount === 1 ? "1 beloning" : `${readyCount} beloningen`, textAlignment: "PKTextAlignmentRight" }
-          : { key: "status", label: "NOG TE SPAREN", value: `${toGo} ${toGo === 1 ? "stempel" : "stempels"}`, textAlignment: "PKTextAlignmentRight" }]),
-      ],
-      // Lukte de afbeelding met de aanbieding niet, dan komt de titel hier in de plaats van de beloning.
-      // Zonder changeMessage: de melding over een beloning komt van "bericht" (zie wallet-sync).
-      auxiliaryFields: [offer && !offerOnStrip
-        ? { key: "nieuws", label: offer.label, value: offer.title }
-        : ready
-          ? { key: "beloning", label: c.reward_credits > 0 ? "KLAAR VOOR U" : "BIJ UW EERSTE AANKOOP", value: ready }
-          : { key: "beloning", label: (m.tiers?.length ?? 0) > 1 ? "VOLGENDE BELONING" : "BELONING", value: next.title }],
+      ...(photo ? {
+        secondaryFields: [{
+          key: "rij",
+          label: (ready ? `Klaar voor u: ${ready}` : toGoText(toGo, next.title)).toUpperCase(),
+          value: stampRow(m, c.stamp_balance),
+        }],
+        auxiliaryFields: [],
+      } : {
+        secondaryFields: [
+          { key: "naam", label: "KLANT", value: c.first_name },
+          ...(sentenceOnStrip && !ready ? [] : [ready
+            ? { key: "status", label: "KLAAR OM IN TE WISSELEN", value: readyCount === 1 ? "1 beloning" : `${readyCount} beloningen`, textAlignment: "PKTextAlignmentRight" }
+            : { key: "status", label: "NOG TE SPAREN", value: `${toGo} ${toGo === 1 ? "stempel" : "stempels"}`, textAlignment: "PKTextAlignmentRight" }]),
+        ],
+        // Lukte de afbeelding met de aanbieding niet, dan komt de titel hier in de plaats van de beloning.
+        // Zonder changeMessage: de melding over een beloning komt van "bericht" (zie wallet-sync).
+        auxiliaryFields: [offer && !offerOnStrip
+          ? { key: "nieuws", label: offer.label, value: offer.title }
+          : ready
+            ? { key: "beloning", label: c.reward_credits > 0 ? "KLAAR VOOR U" : "BIJ UW EERSTE AANKOOP", value: ready }
+            : { key: "beloning", label: (m.tiers?.length ?? 0) > 1 ? "VOLGENDE BELONING" : "BELONING", value: next.title }],
+      }),
       backFields: back,
     },
   };
@@ -631,6 +648,27 @@ export async function offerStrips(m: Merchant, title: string, text: string, unti
   ];
 }
 
+const photoCache = new Map<string, Uint8Array[]>();
+/** De kaartfoto op de drie maten van de strip, gevuld en in het midden bijgesneden. Null als ze niet op te halen is. */
+export async function photoStrips(url: string): Promise<Uint8Array[] | null> {
+  const hit = photoCache.get(url);
+  if (hit) return hit;
+  const src = await fetchImage(url);
+  if (!src) return null;
+  // Het beheer snijdt de foto al bij op deze verhouding; dit vangt enkel een afwijkende foto op.
+  const w = Math.min(src.width, Math.round(src.height * 375 / 144)), h = Math.min(src.height, Math.round(w * 144 / 375));
+  // deno-lint-ignore no-explicit-any
+  const cut = (src as any).crop(Math.floor((src.width - w) / 2), Math.floor((src.height - h) / 2), w, h) as Image;
+  const strips: Uint8Array[] = [];
+  for (const k of [1, 2, 3]) {
+    const [tw, th] = [375 * k, 144 * k];
+    strips.push(await (cut.width > tw ? await downscale(cut, tw, th) : cut.clone().resize(tw, th)).encode());
+  }
+  if (photoCache.size > 20) photoCache.clear();
+  photoCache.set(url, strips);
+  return strips;
+}
+
 let wwdrPem: string | null = null;
 async function wwdr(): Promise<forge.pki.Certificate> {
   if (!wwdrPem) {
@@ -665,6 +703,10 @@ export async function buildPass(
       console.warn("aanbieding op de kaart tekenen mislukt", e); // dan de gewone kaart
     }
   }
+  // Lukt de foto niet, dan krijgt de klant gewoon de kaart met de getekende stempelrij.
+  const offerOnStrip = Boolean(strips);
+  if (!strips && hasPhoto(m)) strips = await photoStrips(m.branding.card_photo_url!);
+  const photo = hasPhoto(m) && Boolean(strips);
   const sentence = strips ? null : stripSentence(m, c);
   let texts: Image[] | null = null;
   if (sentence) {
@@ -677,7 +719,7 @@ export async function buildPass(
   const [strip1, strip2, strip3] = strips ??
     [await stampStrip(m, have, 1, texts?.[0]), await stampStrip(m, have, 2, texts?.[1]), await stampStrip(m, have, 3, texts?.[2])];
   const files: Record<string, Uint8Array> = {
-    "pass.json": new TextEncoder().encode(JSON.stringify(passJson(cfg, m, c, p, Boolean(strips), Boolean(texts)))),
+    "pass.json": new TextEncoder().encode(JSON.stringify(passJson(cfg, m, c, p, offerOnStrip, Boolean(texts), photo))),
     ...images,
     "strip.png": strip1,
     "strip@2x.png": strip2,
