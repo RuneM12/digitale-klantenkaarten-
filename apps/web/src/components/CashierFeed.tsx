@@ -14,12 +14,11 @@ type Feed = { events: FeedEvent[]; offer: Offer | null };
 
 function EventText({ e }: { e: FeedEvent }) {
   const name = <strong>{e.first_name} {e.last_name ?? ""}</strong>;
-  if (e.kind === "signup") return <>👋 Nieuwe klant: {name}</>;
-  if (e.kind === "gift") return <>🎁 {name} heeft een welkomstcadeau tegoed: <strong>{e.title}</strong></>;
-  return <>🎁 {name} heeft een beloning tegoed: <strong>{e.title}</strong></>;
+  return <>👋 Nieuwe klant: {name}</>;
 }
 
-// Bovenaan de kassa: nieuwe klanten, verdiende kortingen en cadeaus, en de aanbieding die nu loopt.
+// Bovenaan de kassa: nieuwe klanten en de aanbieding die nu loopt.
+// Kortingen en cadeaus staan in RewardsToGive, tot ze gegeven zijn.
 // Bewust zonder geluid. "Gezien" geldt per toestel. Wat ouder is dan 24 uur verdwijnt vanzelf.
 export function CashierFeed({ merchantId }: { merchantId: string }) {
   const seenKey = `kassa-gezien-${merchantId}`;
@@ -38,7 +37,7 @@ export function CashierFeed({ merchantId }: { merchantId: string }) {
     return () => window.clearInterval(timer);
   }, [load]);
 
-  const events = (feed?.events ?? []).filter((e) => Date.parse(e.at) > seen);
+  const events = (feed?.events ?? []).filter((e) => e.kind === "signup" && Date.parse(e.at) > seen);
 
   function markSeen() {
     const newest = events[0].at;

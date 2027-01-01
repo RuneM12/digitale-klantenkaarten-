@@ -5,7 +5,7 @@
 import { APP_URL } from "./app-url.ts";
 import { quoteOfTheDay } from "./quotes.ts";
 import { cardQr, hasPhoto, POWERED_BY, stampRow } from "./card.ts";
-import { howToSave, nextTier, readyText, toGoText, type Tier } from "./rewards.ts";
+import { howToSave, isRewardMessage, nextTier, readyText, toGoText, type Tier } from "./rewards.ts";
 
 export { APP_URL };
 
@@ -254,6 +254,18 @@ export async function updateObject(m: Merchant, c: Customer): Promise<boolean> {
   if (res.status === 404) return false;
   if (!res.ok) throw new Error(`Kaart bijwerken mislukt (${res.status}): ${(await res.text()).slice(0, 200)}`);
   return true;
+}
+
+/** Haalt "U verdiende …" van de kaart zodra de beloning gegeven is. Andere berichten blijven staan; geen melding. */
+export async function removeRewardMessages(objId: string): Promise<void> {
+  const path = `/loyaltyObject/${encodeURIComponent(objId)}`;
+  const res = await walletApi("GET", path);
+  if (!res.ok) return console.warn("berichten ophalen mislukt", res.status);
+  const messages: { header?: string; body?: string }[] = (await res.json()).messages ?? [];
+  const keep = messages.filter((m) => !isRewardMessage(m.header ?? "", m.body ?? ""));
+  if (keep.length === messages.length) return;
+  const up = await walletApi("PATCH", path, { messages: keep });
+  if (!up.ok) console.warn("oud bericht weghalen mislukt", up.status, (await up.text()).slice(0, 200));
 }
 
 /**

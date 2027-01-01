@@ -28,6 +28,17 @@ export function readyText(c: Customer): string | null {
   return parts.length ? parts.join(" + ") : null;
 }
 
+/** Een melding die zegt dat er iets klaarstaat (zie syncPlan). Berichten van de zaak zelf vallen hier niet onder. */
+export function isRewardMessage(title: string, body: string): boolean {
+  return /^(Gefeliciteerd, |Een cadeau voor u, )/.test(title)
+    && /(Toon uw kaart aan de kassa\.|Er wacht een beloning op u bij .+\.)$/.test(body);
+}
+
+/** Is er iets ingewisseld of vervallen? Dan klopt "U verdiende …" als laatste bericht op de kaart niet meer (zie 0029). */
+export function rewardMessageOutdated(c: Customer, last: { last_credits: number } | null): boolean {
+  return !readyText(c) || (last !== null && c.reward_credits < last.last_credits);
+}
+
 /** Bv. "Per € 25 krijgt u 1 stempel.", "5 stempels = 5 % korting." en "10 stempels = 10 % korting, daarna begint uw kaart opnieuw." */
 export function howToSave(m: Merchant): string {
   const tiers = m.tiers ?? [];

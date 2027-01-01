@@ -184,8 +184,9 @@ export function passJson(cfg: AppleConfig, m: Merchant, c: Customer, p: ApplePas
   const message = {
     key: "bericht",
     label: "Laatste bericht",
-    value: p.last_message ?? `Welkom bij ${m.name}!`,
-    changeMessage: "%@",
+    value: p.last_message || (p.last_message === "" ? `Bedankt voor uw bezoek aan ${m.name}!` : `Welkom bij ${m.name}!`),
+    // Leeg (niet null) = het vorige bericht ging over een beloning die al gegeven is. Die wissel is stil (zie 0029).
+    ...(p.last_message === "" ? {} : { changeMessage: "%@" }),
   };
   const back: Record<string, unknown>[] = [];
   // Kwam er na de aanbieding nog een persoonlijk bericht (bv. "Bijna aan uw beloning")? Dan beide tonen.

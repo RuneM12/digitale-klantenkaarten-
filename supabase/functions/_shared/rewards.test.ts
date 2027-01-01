@@ -1,7 +1,7 @@
 // deno test --allow-env supabase/functions/_shared/rewards.test.ts
 import { cardState } from "./google-wallet.ts";
 import { type AppleConfig, passJson } from "./apple-wallet.ts";
-import { howToSave, syncPlan, toGoText } from "./rewards.ts";
+import { howToSave, isRewardMessage, rewardMessageOutdated, syncPlan, toGoText } from "./rewards.ts";
 
 function equal(got: unknown, want: unknown) {
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${JSON.stringify(got)} in plaats van ${JSON.stringify(want)}`);
@@ -106,4 +106,27 @@ Deno.test("Apple-kaart: staat de zin onder de stempels, dan niet nog eens in de 
   equal(fields(klant(2), true), ["naam"]);
   equal(fields(klant(2), false), ["naam", "status"]);
   equal(fields(klant(2, ["Gratis brood"]), true), ["naam", "status"]);
+});
+
+Deno.test("na het inwisselen verdwijnt de beloning van de Apple-kaart, zonder melding", () => {
+  const verdiend = syncPlan(meat, klant(5, ["5 % korting"]), { last_balance: 4, last_credits: 0, near_due_at: null }, NU).message!;
+  equal(isRewardMessage(verdiend.title, verdiend.body), true);
+  const tekst = `${verdiend.title} ${verdiend.body}`; // zo staat het bij de Apple-kaart
+  equal(isRewardMessage(tekst, tekst), true);
+  for (const ander of ["1 stempel erbij! Nog 2 stempels tot 5 % korting.", "Kerstbrood: Toon uw kaart aan de kassa."]) {
+    equal(isRewardMessage(ander, ander), false);
+  }
+
+  equal(rewardMessageOutdated(klant(5, ["5 % korting"]), { last_credits: 1 }), false); // nog te geven
+  equal(rewardMessageOutdated(klant(5), { last_credits: 1 }), true); // gegeven
+  equal(rewardMessageOutdated(klant(0, ["10 % korting"]), { last_credits: 2 }), true); // één van twee gegeven
+
+  const kaart = (last_message: string | null) => passJson({ team_id: "T", pass_type_id: "pass.test" } as AppleConfig, meat, klant(5),
+    { customer_id: "c", auth_token: "t", last_message, synced_at: null }).storeCard;
+  const na = kaart("");
+  equal(JSON.stringify(na).includes("5 % korting."), true); // enkel nog in "Zo spaart u"
+  equal(JSON.stringify(na).includes("verdiende"), false);
+  const bericht = (s: typeof na) => s.backFields.find((f) => f.key === "bericht")!;
+  equal([bericht(na).value, bericht(na).changeMessage ?? null], ["Bedankt voor uw bezoek aan Lucky Meat!", null]);
+  equal(bericht(kaart(tekst)).changeMessage, "%@"); // de volgende melding komt gewoon door
 });
